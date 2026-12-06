@@ -336,6 +336,10 @@
   const levelLabel = document.getElementById("level-label");
   const levelObjective = document.getElementById("level-objective");
   const levelIntro = document.getElementById("level-intro");
+  const dawnPanel = document.getElementById("dawn-panel");
+  const dawnHeadingLabel = document.getElementById("dawn-heading-label");
+  const dawnCountdown = document.getElementById("dawn-countdown");
+  const dawnProgress = document.getElementById("dawn-progress");
   const objectiveHudSection = document.getElementById("objective-hud");
   const objectiveHeading = document.getElementById("objective-heading");
   const bearingObjectiveName = document.getElementById("bearing-objective-name");
@@ -344,13 +348,15 @@
       row: document.getElementById("ring-objective-row"),
       check: document.getElementById("ring-objective-check"),
       detail: document.getElementById("ring-objective-detail"),
-      status: document.getElementById("ring-objective-status")
+      status: document.getElementById("ring-objective-status"),
+      progress: document.getElementById("ring-progress")
     },
     bearing: {
       row: document.getElementById("bearing-objective-row"),
       check: document.getElementById("bearing-objective-check"),
       detail: document.getElementById("bearing-objective-detail"),
-      status: document.getElementById("bearing-objective-status")
+      status: document.getElementById("bearing-objective-status"),
+      progress: document.getElementById("bearing-progress")
     }
   };
   const batteryHud = [
@@ -392,6 +398,7 @@
     );
     updateBearingSystem();
     updateDawnCountdown(deltaTime);
+    updateDawnHud();
     updateMoonTide(deltaTime);
     if (!isGameFinished()) {
       updatePlayer(deltaTime);
@@ -438,6 +445,33 @@
         : "Restart";
       nextLevelButton.hidden = true;
       status.textContent = `Dawn has arrived before the ${targetStar.name} was found.`;
+    }
+  }
+
+  function updateDawnHud() {
+    const totalSeconds = Math.ceil(gameState.dawnRemaining);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    const countdown = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    if (dawnCountdown.textContent !== countdown) {
+      dawnCountdown.textContent = countdown;
+      dawnCountdown.dateTime = `PT${totalSeconds}S`;
+      const minuteLabel = minutes === 1 ? "minute" : "minutes";
+      const secondLabel = seconds === 1 ? "second" : "seconds";
+      const spokenTime = minutes > 0
+        ? `${minutes} ${minuteLabel} and ${seconds} ${secondLabel}`
+        : `${seconds} ${secondLabel}`;
+      dawnCountdown.setAttribute("aria-label", `${spokenTime} until dawn`);
+    }
+
+    if (dawnProgress.value !== totalSeconds) {
+      dawnProgress.value = totalSeconds;
+    }
+    const warning = totalSeconds <= 30;
+    dawnPanel.classList.toggle("is-warning", warning);
+    const heading = warning ? "DAWN APPROACHING" : "TIME TO DAWN";
+    if (dawnHeadingLabel.textContent !== heading) {
+      dawnHeadingLabel.textContent = heading;
     }
   }
 
@@ -1067,6 +1101,7 @@
     levelOneButton.hidden = gameState.currentLevel === 1;
     canvas.style.cursor = "default";
     updateBearingSystem();
+    updateDawnHud();
     updateBatteryHud();
     status.textContent = gameState.currentLevel === 2
       ? "Four stations · twelve rings · active eddies. Find a clear shoreline route and conserve battery."
@@ -1693,6 +1728,18 @@
       objectives.starTriangulated,
       bearingDetail
     );
+    const ringProgress = ringCount
+      ? Math.round(objectives.alignedRingCount / ringCount * 100)
+      : 0;
+    const bearingProgress = objectives.starTriangulated
+      ? 100
+      : Math.round(bearingSystem.positionProgress * 100);
+    if (objectiveHud.rings.progress.value !== ringProgress) {
+      objectiveHud.rings.progress.value = ringProgress;
+    }
+    if (objectiveHud.bearing.progress.value !== bearingProgress) {
+      objectiveHud.bearing.progress.value = bearingProgress;
+    }
   }
 
   function updateObjectiveRow(objective, complete, detail) {
@@ -2109,37 +2156,6 @@
     }
   }
 
-  function drawDawnCountdown() {
-    const totalSeconds = Math.ceil(gameState.dawnRemaining);
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-    const warning = totalSeconds <= 30;
-
-    context.fillStyle = "rgba(20, 31, 49, 0.82)";
-    context.fillRect(648, 10, 140, 44);
-    context.textAlign = "center";
-    context.textBaseline = "alphabetic";
-    context.font = "600 8px system-ui, sans-serif";
-    context.fillStyle = warning ? "#ffb39e" : "#c5c6c6";
-    context.fillText(warning ? "DAWN APPROACHING" : "DAWN IN", 718, 23);
-    context.font = "600 14px system-ui, sans-serif";
-    context.fillStyle = warning ? "#ffb39e" : "#f4e7ce";
-    context.fillText(
-      `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`,
-      718,
-      40
-    );
-    context.fillStyle = "rgba(217, 226, 218, 0.2)";
-    context.fillRect(665, 46, 106, 3);
-    context.fillStyle = warning ? "#ff9d87" : "#e7c995";
-    context.fillRect(
-      665,
-      46,
-      106 * gameState.dawnRemaining / gameConfig.dawnDurationSeconds,
-      3
-    );
-  }
-
   function drawMoonTideIndicator() {
     const recessionPercent = Math.round(moonTideState.recession * 100);
     context.fillStyle = "rgba(20, 31, 49, 0.82)";
@@ -2208,7 +2224,6 @@
     drawAstrolabeRigs();
     drawInteractiveObjects();
     drawPlayerIndicators();
-    drawDawnCountdown();
     drawMoonTideIndicator();
     drawGameOutcomeOverlay();
   }
@@ -2488,6 +2503,7 @@
 
   gameState.isRunning = true;
   updateBearingSystem();
+  updateDawnHud();
   updateBatteryHud();
   status.textContent = "WASD/pad moves · Shift or Dash spends 12 Travel · ring turns use Tuning · rest to recharge.";
   window.requestAnimationFrame(gameLoop);

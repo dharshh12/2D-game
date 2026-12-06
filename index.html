@@ -12,9 +12,66 @@
   <main class="game-shell">
     <h1>Moonlit Cove</h1>
     <div class="game-content">
-      <section class="level-intro" id="level-intro" aria-label="Level 1 objective">
-        <p class="level-label" id="level-label">LEVEL 1 · SHELTERED COVE</p>
-        <p class="level-objective" id="level-objective">Visit both astrolabe nodes, align their altitude rings, and triangulate the Cove Guide before dawn. Move with WASD or the pad; use E to attune, 1–3 to select a ring, and the arrow keys to align. Moon-tide eddies are dormant in this tutorial.</p>
+      <section class="game-hud" id="game-hud" aria-label="Game heads-up display">
+        <div class="hud-topline">
+          <section class="level-intro" id="level-intro" aria-label="Level 1 objective">
+            <p class="hud-kicker">CURRENT LEVEL</p>
+            <p class="level-label" id="level-label">LEVEL 1 · SHELTERED COVE</p>
+            <p class="level-objective" id="level-objective">Visit both astrolabe nodes, align their altitude rings, and triangulate the Cove Guide before dawn. Move with WASD or the pad; use E to attune, 1–3 to select a ring, and the arrow keys to align. Moon-tide eddies are dormant in this tutorial.</p>
+          </section>
+          <section class="dawn-panel" id="dawn-panel" aria-label="Dawn countdown">
+            <div class="dawn-heading">
+              <span class="hud-kicker" id="dawn-heading-label">TIME TO DAWN</span>
+              <time id="dawn-countdown" class="dawn-countdown" datetime="PT3M" role="timer" aria-live="off">03:00</time>
+            </div>
+            <progress id="dawn-progress" class="dawn-progress" max="180" value="180" aria-label="Time remaining before dawn"></progress>
+          </section>
+        </div>
+        <div class="hud-panels">
+          <section class="objective-hud" id="objective-hud" role="group" aria-label="Level 1 objectives">
+            <p class="objective-heading" id="objective-heading">LEVEL 1 OBJECTIVES</p>
+            <div class="objective-row" id="ring-objective-row">
+              <span class="objective-check" id="ring-objective-check" aria-hidden="true">○</span>
+              <span class="objective-copy">
+                <span class="objective-name">Align all altitude rings</span>
+                <span class="objective-detail" id="ring-objective-detail">0 of 6 aligned</span>
+                <progress id="ring-progress" class="objective-progress" max="100" value="0" aria-label="Altitude ring alignment progress"></progress>
+              </span>
+              <span class="objective-status" id="ring-objective-status">In progress</span>
+            </div>
+            <div class="objective-row" id="bearing-objective-row">
+              <span class="objective-check" id="bearing-objective-check" aria-hidden="true">○</span>
+              <span class="objective-copy">
+                <span class="objective-name" id="bearing-objective-name">Triangulate the Cove Guide</span>
+                <span class="objective-detail" id="bearing-objective-detail">Waiting for a forward fix</span>
+                <progress id="bearing-progress" class="objective-progress bearing-progress" max="100" value="0" aria-label="Star triangulation progress"></progress>
+              </span>
+              <span class="objective-status" id="bearing-objective-status">In progress</span>
+            </div>
+          </section>
+          <section class="battery-hud" role="group" aria-label="Independent battery levels">
+            <p class="objective-heading">ENERGY RESERVES</p>
+            <div class="battery-meters">
+              <div class="battery-meter">
+                <div class="battery-label">
+                  <span>Travel</span>
+                  <span id="travel-battery-value">100%</span>
+                </div>
+                <progress id="travel-battery" max="100" value="100" aria-label="Travel battery" aria-describedby="energy-feedback"></progress>
+              </div>
+              <div class="battery-meter">
+                <div class="battery-label">
+                  <span>Tuning</span>
+                  <span id="tuning-battery-value">100%</span>
+                </div>
+                <progress id="tuning-battery" max="100" value="100" aria-label="Astrolabe tuning battery" aria-describedby="energy-feedback"></progress>
+              </div>
+            </div>
+            <p id="energy-feedback" class="energy-feedback" aria-live="polite" aria-atomic="true">
+              Travel powers movement and dashes; Tuning powers ring alignment. Release controls to recharge.
+            </p>
+          </section>
+        </div>
       </section>
       <canvas
         id="game-canvas"
@@ -23,44 +80,6 @@
       >
         Your browser does not support the HTML canvas element.
       </canvas>
-      <section class="objective-hud" id="objective-hud" role="group" aria-label="Level 1 objectives">
-        <p class="objective-heading" id="objective-heading">LEVEL 1 OBJECTIVES</p>
-        <div class="objective-row" id="ring-objective-row">
-          <span class="objective-check" id="ring-objective-check" aria-hidden="true">○</span>
-          <span class="objective-copy">
-            <span class="objective-name">Align all altitude rings</span>
-            <span class="objective-detail" id="ring-objective-detail">0 of 6 aligned</span>
-          </span>
-          <span class="objective-status" id="ring-objective-status">In progress</span>
-        </div>
-        <div class="objective-row" id="bearing-objective-row">
-          <span class="objective-check" id="bearing-objective-check" aria-hidden="true">○</span>
-          <span class="objective-copy">
-            <span class="objective-name" id="bearing-objective-name">Triangulate the Cove Guide</span>
-            <span class="objective-detail" id="bearing-objective-detail">Waiting for a forward fix</span>
-          </span>
-          <span class="objective-status" id="bearing-objective-status">In progress</span>
-        </div>
-      </section>
-      <div class="battery-hud" role="group" aria-label="Independent battery levels">
-        <div class="battery-meter">
-          <div class="battery-label">
-            <span>Travel</span>
-            <span id="travel-battery-value">100%</span>
-          </div>
-          <progress id="travel-battery" max="100" value="100" aria-label="Travel battery" aria-describedby="energy-feedback"></progress>
-        </div>
-        <div class="battery-meter">
-          <div class="battery-label">
-            <span>Tuning</span>
-            <span id="tuning-battery-value">100%</span>
-          </div>
-          <progress id="tuning-battery" max="100" value="100" aria-label="Astrolabe tuning battery" aria-describedby="energy-feedback"></progress>
-        </div>
-      </div>
-      <p id="energy-feedback" class="energy-feedback" aria-live="polite" aria-atomic="true">
-        Travel powers movement and dashes; Tuning powers ring alignment. Release controls to recharge.
-      </p>
       <p id="eddy-feedback" class="eddy-feedback" aria-live="polite" aria-atomic="true">
         Moon-tide currents are dormant in Level 1.
       </p>

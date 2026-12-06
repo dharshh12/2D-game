@@ -26,40 +26,147 @@ h1 {
   color: #f2dfc6;
 }
 
-.level-intro {
-  margin: -8px 0 16px;
+.game-hud {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+  text-align: left;
 }
 
-.level-label {
-  margin: 0 0 4px;
-  color: #b8ecde;
-  font-size: 0.7rem;
+.hud-topline {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(170px, 0.65fr);
+  gap: 8px;
+}
+
+.level-intro,
+.dawn-panel,
+.objective-hud,
+.battery-hud {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #3c5166;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #1d3045, #17263a);
+  box-shadow: inset 0 1px rgb(255 255 255 / 3%);
+}
+
+.level-intro {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+}
+
+.hud-kicker {
+  margin: 0;
+  color: #a9c5be;
+  font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.14em;
 }
 
+.level-label {
+  margin: 0;
+  color: #d7f0e2;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
 .level-objective {
-  max-width: 680px;
-  margin: 0 auto;
-  color: #bbc1c8;
-  font-size: 0.78rem;
-  line-height: 1.45;
+  margin: 1px 0 0;
+  color: #c2cbd1;
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.dawn-panel {
+  display: grid;
+  align-content: center;
+  gap: 7px;
+  border-color: #695b4d;
+  background: linear-gradient(135deg, #302f3c, #222b3a);
+}
+
+.dawn-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dawn-countdown {
+  color: #f4e7ce;
+  font-size: clamp(1.35rem, 3vw, 1.75rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+.dawn-panel.is-warning {
+  border-color: #a96d61;
+  background: linear-gradient(135deg, #49343a, #302b39);
+}
+
+.dawn-panel.is-warning .hud-kicker,
+.dawn-panel.is-warning .dawn-countdown {
+  color: #ffc0a5;
+}
+
+.dawn-progress,
+.objective-progress {
+  display: block;
+  width: 100%;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: #35465a;
+  overflow: hidden;
+}
+
+.dawn-progress {
+  height: 6px;
+}
+
+.dawn-progress::-webkit-progress-bar,
+.objective-progress::-webkit-progress-bar {
+  border-radius: 999px;
+  background: #35465a;
+}
+
+.dawn-progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: #e7c995;
+  transition: width 180ms linear;
+}
+
+.dawn-progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: #e7c995;
+}
+
+.dawn-panel.is-warning .dawn-progress::-webkit-progress-value,
+.dawn-panel.is-warning .dawn-progress::-moz-progress-bar {
+  background: #ff9d87;
+}
+
+.hud-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(230px, 1fr);
+  gap: 8px;
 }
 
 .objective-hud {
   display: grid;
-  gap: 5px;
-  margin-top: 8px;
-  padding: 8px 12px;
-  border: 1px solid #394a60;
-  border-radius: 8px;
-  background: #19283b;
+  align-content: center;
+  gap: 7px;
 }
 
 .objective-heading {
-  margin: 0 0 2px;
+  margin: 0;
   color: #c5dcd2;
-  font-size: 0.68rem;
+  font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-align: left;
@@ -67,7 +174,7 @@ h1 {
 
 .objective-row {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto;
+  grid-template-columns: 17px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   text-align: left;
@@ -81,18 +188,44 @@ h1 {
 .objective-copy {
   display: grid;
   min-width: 0;
-  gap: 1px;
+  gap: 2px;
 }
 
 .objective-name {
   color: #f0e9df;
   font-size: 0.78rem;
+  font-weight: 600;
 }
 
 .objective-detail,
 .objective-status {
   color: #bbc1c8;
   font-size: 0.68rem;
+}
+
+.objective-status {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.objective-progress {
+  height: 4px;
+}
+
+.objective-progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: #b8ecde;
+  transition: width 180ms ease-out;
+}
+
+.objective-progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: #b8ecde;
+}
+
+.bearing-progress::-webkit-progress-value,
+.bearing-progress::-moz-progress-bar {
+  background: #e7c995;
 }
 
 .objective-row.is-complete .objective-check,
@@ -120,18 +253,18 @@ h1 {
 }
 
 .battery-hud {
-  display: flex;
-  justify-content: space-between;
-  gap: 20px;
-  margin-top: 8px;
-  padding: 8px 12px;
-  border: 1px solid #394a60;
-  border-radius: 8px;
-  background: #19283b;
+  display: grid;
+  align-content: center;
+  gap: 10px;
+}
+
+.battery-meters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
 }
 
 .battery-meter {
-  flex: 1;
   min-width: 0;
   text-align: left;
 }
@@ -148,9 +281,11 @@ h1 {
   display: block;
   width: 100%;
   height: 8px;
+  appearance: none;
   border: 0;
   border-radius: 999px;
   background: #344356;
+  overflow: hidden;
 }
 
 .battery-meter progress::-webkit-progress-bar {
@@ -161,13 +296,28 @@ h1 {
 .battery-meter progress::-webkit-progress-value {
   border-radius: 999px;
   background: #baf3ce;
+  transition: width 180ms ease-out;
 }
 
 .battery-meter:nth-child(2) progress::-webkit-progress-value {
   background: #e7c995;
 }
 
+.battery-meter progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: #baf3ce;
+  transition: width 180ms ease-out;
+}
+
+.battery-meter:nth-child(2) progress::-moz-progress-bar {
+  background: #e7c995;
+}
+
 .battery-meter progress.low::-webkit-progress-value {
+  background: #ff9d87;
+}
+
+.battery-meter progress.low::-moz-progress-bar {
   background: #ff9d87;
 }
 
@@ -185,9 +335,10 @@ h1 {
 
 .energy-feedback {
   min-height: 1.3em;
-  margin: 6px 2px 0;
+  margin: 0;
   color: #bbc1c8;
-  font-size: 0.72rem;
+  font-size: 0.66rem;
+  line-height: 1.35;
   text-align: left;
 }
 
@@ -353,9 +504,20 @@ h1 {
   font-size: 0.9rem;
 }
 
+@media (max-width: 560px) {
+  body {
+    padding: 16px;
+  }
+
+  .hud-topline,
+  .hud-panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 420px) {
   .level-intro {
-    margin-bottom: 12px;
+    padding: 9px 10px;
   }
 
   .level-objective {
@@ -363,7 +525,7 @@ h1 {
   }
 
   .objective-hud {
-    padding: 8px 9px;
+    padding: 9px 10px;
   }
 
   .objective-row {
@@ -375,8 +537,16 @@ h1 {
   }
 
   .battery-hud {
-    gap: 12px;
-    padding: 7px 9px;
+    gap: 9px;
+    padding: 9px 10px;
+  }
+
+  .battery-meters {
+    gap: 10px;
+  }
+
+  .battery-label {
+    font-size: 0.68rem;
   }
 
   .game-controls {
