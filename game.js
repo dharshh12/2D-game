@@ -30,6 +30,7 @@
 
   const gameState = {
     isRunning: false,
+    currentLevel: 1,
     elapsedTime: 0,
     frameCount: 0,
     lastFrameTime: 0,
@@ -63,7 +64,7 @@
     batteryWarnings: { astrolabe: false }
   };
 
-  const astrolabeRigs = [
+  let astrolabeRigs = [
     {
       id: "west",
       label: "WEST RIG",
@@ -95,13 +96,13 @@
       ]
     }
   ];
-  const initialRigStates = astrolabeRigs.map((rig) => ({
+  let initialRigStates = astrolabeRigs.map((rig) => ({
     x: rig.x,
     y: rig.y,
     ringRotations: rig.rings.map((ring) => ring.rotation)
   }));
 
-  const targetStar = {
+  let targetStar = {
     id: "cove-guide",
     name: "Cove Guide",
     x: 400,
@@ -126,12 +127,12 @@
     locked: false
   };
 
-  const astralUnits = [
+  let astralUnits = [
     { x: 350, y: 371, phase: 0.4, color: "#b8ecde" },
     { x: 458, y: 382, phase: 2.1, color: "#f4d7a8" }
   ];
 
-  const tidepools = [
+  let tidepools = [
     { x: 405, y: 478, radiusX: 150, radiusY: 76, shape: 0, phase: 0.15, base: true },
     { x: 130, y: 404, radiusX: 43, radiusY: 18, shape: 1, phase: 0.7 },
     { x: 214, y: 461, radiusX: 31, radiusY: 13, shape: 2, phase: 1.6 },
@@ -148,16 +149,99 @@
     eddyPhase: 0,
     eddyActivity: levelConfig.moonTideEddiesEnabled ? 1 : 0
   };
-  const moonTideEddies = [
+  let moonTideEddies = [
     { x: 330, y: 432, phase: 0.3, radius: 21, driftX: 18, driftY: 6 },
     { x: 467, y: 472, phase: 2.2, radius: 27, driftX: 15, driftY: 8 },
     { x: 548, y: 416, phase: 4.4, radius: 19, driftX: 22, driftY: 5 }
   ];
 
-  const interactiveObjects = [
+  let interactiveObjects = [
     { x: 214, y: 461, phase: 0.2 },
     { x: 586, y: 453, phase: 1.7 }
   ];
+  const levelOneData = {
+    astrolabeRigs,
+    initialRigStates,
+    targetStar,
+    astralUnits,
+    tidepools,
+    moonTideEddies,
+    interactiveObjects,
+    moonTideEddiesEnabled: false
+  };
+  const levelTwoTargetStar = {
+    id: "tidal-lantern",
+    name: "Tidal Lantern",
+    x: 400,
+    y: 128,
+    radius: 3.2,
+    brightness: 1,
+    twinkle: 0.1,
+    phase: 1.2,
+    color: "#d9efff",
+    isTarget: true
+  };
+  const levelTwoRigs = [
+    { id: "northwest", label: "NORTHWEST RIG", x: 126, y: 366, rotation: 0.8, targetAngle: 0, alignment: 0, radius: 34, rings: [
+      { radius: 34, flattening: 0.5, rotationOffset: 0, rotation: 0.8, alignment: 0 },
+      { radius: 27, flattening: 0.78, rotationOffset: 0.72, rotation: 1.52, alignment: 0 },
+      { radius: 19, flattening: 0.62, rotationOffset: -0.88, rotation: -0.08, alignment: 0 }
+    ] },
+    { id: "northeast", label: "NORTHEAST RIG", x: 674, y: 366, rotation: -1.5, targetAngle: 0, alignment: 0, radius: 34, rings: [
+      { radius: 34, flattening: 0.5, rotationOffset: 0, rotation: -1.5, alignment: 0 },
+      { radius: 27, flattening: 0.78, rotationOffset: 0.72, rotation: -0.78, alignment: 0 },
+      { radius: 19, flattening: 0.62, rotationOffset: -0.88, rotation: -2.38, alignment: 0 }
+    ] },
+    { id: "southwest", label: "SOUTHWEST RIG", x: 244, y: 505, rotation: 1.2, targetAngle: 0, alignment: 0, radius: 34, rings: [
+      { radius: 34, flattening: 0.5, rotationOffset: 0, rotation: 1.2, alignment: 0 },
+      { radius: 27, flattening: 0.78, rotationOffset: 0.72, rotation: 1.92, alignment: 0 },
+      { radius: 19, flattening: 0.62, rotationOffset: -0.88, rotation: 0.32, alignment: 0 }
+    ] },
+    { id: "southeast", label: "SOUTHEAST RIG", x: 556, y: 505, rotation: -2, targetAngle: 0, alignment: 0, radius: 34, rings: [
+      { radius: 34, flattening: 0.5, rotationOffset: 0, rotation: -2, alignment: 0 },
+      { radius: 27, flattening: 0.78, rotationOffset: 0.72, rotation: -1.28, alignment: 0 },
+      { radius: 19, flattening: 0.62, rotationOffset: -0.88, rotation: -2.88, alignment: 0 }
+    ] }
+  ];
+  const levelTwoData = {
+    astrolabeRigs: levelTwoRigs,
+    initialRigStates: levelTwoRigs.map((rig) => ({
+      x: rig.x,
+      y: rig.y,
+      ringRotations: rig.rings.map((ring) => ring.rotation)
+    })),
+    targetStar: levelTwoTargetStar,
+    astralUnits: [
+      { x: 275, y: 372, phase: 0.8, color: "#b8ecde" },
+      { x: 400, y: 428, phase: 2.4, color: "#d9efff" },
+      { x: 526, y: 372, phase: 4.1, color: "#f4d7a8" }
+    ],
+    tidepools: [
+      { x: 400, y: 478, radiusX: 150, radiusY: 76, shape: 0, phase: 0.15, base: true },
+      { x: 165, y: 411, radiusX: 43, radiusY: 19, shape: 1, phase: 0.4, clearsAt: 0.42 },
+      { x: 275, y: 426, radiusX: 37, radiusY: 16, shape: 2, phase: 1.1, clearsAt: 0.5 },
+      { x: 400, y: 397, radiusX: 47, radiusY: 20, shape: 1, phase: 2.1, clearsAt: 0.58 },
+      { x: 525, y: 426, radiusX: 38, radiusY: 17, shape: 2, phase: 2.8, clearsAt: 0.66 },
+      { x: 637, y: 411, radiusX: 45, radiusY: 19, shape: 1, phase: 3.4, clearsAt: 0.74 },
+      { x: 215, y: 477, radiusX: 34, radiusY: 15, shape: 2, phase: 4.2, clearsAt: 0.82 },
+      { x: 400, y: 465, radiusX: 45, radiusY: 18, shape: 1, phase: 4.8, clearsAt: 0.9 },
+      { x: 585, y: 477, radiusX: 36, radiusY: 16, shape: 2, phase: 5.4, clearsAt: 0.98 },
+      { x: 325, y: 526, radiusX: 32, radiusY: 14, shape: 1, phase: 5.9, clearsAt: 1.08 },
+      { x: 475, y: 526, radiusX: 32, radiusY: 14, shape: 2, phase: 6.4, clearsAt: 1.08 }
+    ],
+    moonTideEddies: [
+      { x: 250, y: 438, phase: 0.2, radius: 19, driftX: 18, driftY: 6 },
+      { x: 400, y: 438, phase: 1.5, radius: 25, driftX: 15, driftY: 8 },
+      { x: 550, y: 438, phase: 3.2, radius: 20, driftX: 20, driftY: 7 },
+      { x: 400, y: 520, phase: 4.7, radius: 16, driftX: 12, driftY: 5 }
+    ],
+    interactiveObjects: [
+      { x: 195, y: 448, phase: 0.2 },
+      { x: 400, y: 350, phase: 1.7 },
+      { x: 605, y: 448, phase: 2.9 }
+    ],
+    moonTideEddiesEnabled: true
+  };
 
   const playerIndicator = {
     x: 402,
@@ -176,16 +260,15 @@
     stepSize: 4
   };
   const stationInteractionRange = 58;
-  const poolObstacles = tidepools
+  let poolObstacles = tidepools
     .filter((pool) => !pool.base)
     .map((pool, index) => ({
       pool,
       active: true,
-      clearsAt: 0.62 + index * 0.1
+      clearsAt: pool.clearsAt === undefined ? 0.62 + index * 0.1 : pool.clearsAt
     }));
 
-  const stars = [
-    ...Array.from({ length: 64 }, (_, index) => ({
+  const backgroundStars = Array.from({ length: 64 }, (_, index) => ({
       id: `star-${index + 1}`,
       x: (index * 173 + 47) % gameConfig.width,
       y: 18 + ((index * 79) % 178),
@@ -195,17 +278,18 @@
       phase: index * 0.83,
       color: index % 9 === 0 ? "#dce8ff" : index % 7 === 0 ? "#ffd9bd" : "#fff2d6",
       isTarget: false
-    })),
-    targetStar
-  ];
+    }));
+  let stars = [...backgroundStars, targetStar];
 
   const canvas = document.getElementById("game-canvas");
   const status = document.getElementById("game-status");
   const restartButton = document.getElementById("restart-button");
   const nextLevelButton = document.getElementById("next-level-button");
-  const levelOneContent = document.getElementById("level-one-content");
-  const level2Preview = document.getElementById("level2-preview");
-  const replayLevelOneButton = document.getElementById("replay-level-one-button");
+  const levelOneButton = document.getElementById("level-one-button");
+  const levelLabel = document.getElementById("level-label");
+  const levelObjective = document.getElementById("level-objective");
+  const objectiveHeading = document.getElementById("objective-heading");
+  const bearingObjectiveName = document.getElementById("bearing-objective-name");
   const objectiveHud = {
     rings: {
       row: document.getElementById("ring-objective-row"),
@@ -277,13 +361,19 @@
     }
     if (gameState.levelObjectives.complete) {
       gameState.objectiveComplete = true;
-      gameState.levelObjectives.level2Unlocked = true;
       playerKeysClear();
       gameState.draggingRig = null;
       restartButton.hidden = false;
-      restartButton.textContent = "Replay Level 1";
-      nextLevelButton.hidden = false;
-      status.textContent = "Level 1 complete · both objectives achieved. Level 2 is unlocked.";
+      if (gameState.currentLevel === 1) {
+        gameState.levelObjectives.level2Unlocked = true;
+        restartButton.textContent = "Replay Level 1";
+        nextLevelButton.hidden = false;
+        status.textContent = "Level 1 complete · both objectives achieved. Level 2 is unlocked.";
+      } else {
+        restartButton.textContent = "Replay Level 2";
+        nextLevelButton.hidden = true;
+        status.textContent = "Level 2 complete · all four stations aligned and the Tidal Lantern triangulated.";
+      }
       return;
     }
 
@@ -1152,7 +1242,7 @@
     return ax * by - ay * bx;
   }
 
-  function calculateBearingIntersection(firstRig, secondRig) {
+  function calculatePairBearingIntersection(firstRig, secondRig) {
     const firstDirection = { x: Math.cos(firstRig.rotation), y: Math.sin(firstRig.rotation) };
     const secondDirection = { x: Math.cos(secondRig.rotation), y: Math.sin(secondRig.rotation) };
     const determinant = crossProduct(
@@ -1177,19 +1267,60 @@
 
     const x = firstRig.x + firstDirection.x * firstDistance;
     const y = firstRig.y + firstDirection.y * firstDistance;
+    return { x, y };
+  }
+
+  function calculateBearingIntersection(rigs) {
+    const intersections = [];
+    for (let firstIndex = 0; firstIndex < rigs.length; firstIndex += 1) {
+      for (let secondIndex = firstIndex + 1; secondIndex < rigs.length; secondIndex += 1) {
+        const intersection = calculatePairBearingIntersection(
+          rigs[firstIndex],
+          rigs[secondIndex]
+        );
+        if (intersection) {
+          intersections.push(intersection);
+        }
+      }
+    }
+    if (!intersections.length) {
+      return null;
+    }
+
+    const x = intersections.reduce((total, point) => total + point.x, 0) / intersections.length;
+    const y = intersections.reduce((total, point) => total + point.y, 0) / intersections.length;
+    const allBearingsForward = rigs.every((rig) => {
+      const directionX = Math.cos(rig.rotation);
+      const directionY = Math.sin(rig.rotation);
+      return (x - rig.x) * directionX + (y - rig.y) * directionY > 0;
+    });
+    if (!allBearingsForward) {
+      return null;
+    }
+
     const centerX = (firstRig.x + secondRig.x) / 2;
-    const centerY = (firstRig.y + secondRig.y) / 2;
+    const centerY = rigs.reduce((total, rig) => total + rig.y, 0) / rigs.length;
+    const averageX = rigs.reduce((total, rig) => total + rig.x, 0) / rigs.length;
+    const targetError = Math.max(
+      Math.hypot(x - bearingSystem.targetStar.x, y - bearingSystem.targetStar.y),
+      ...rigs.map((rig) => Math.abs(crossProduct(
+        Math.cos(rig.rotation),
+        Math.sin(rig.rotation),
+        bearingSystem.targetStar.x - rig.x,
+        bearingSystem.targetStar.y - rig.y
+      )))
+    );
     return {
       x,
       y,
-      bearingDegrees: (Math.atan2(x - centerX, centerY - y) * 180 / Math.PI + 360) % 360,
-      targetError: Math.hypot(x - bearingSystem.targetStar.x, y - bearingSystem.targetStar.y)
+      bearingDegrees: (Math.atan2(x - averageX, centerY - y) * 180 / Math.PI + 360) % 360,
+      targetError
     };
   }
 
   function updateBearingSystem() {
     astrolabeRigs.forEach(updateRigAlignment);
-    bearingSystem.intersection = calculateBearingIntersection(astrolabeRigs[0], astrolabeRigs[1]);
+    bearingSystem.intersection = calculateBearingIntersection(astrolabeRigs);
     bearingSystem.bearingDegrees = bearingSystem.intersection
       ? bearingSystem.intersection.bearingDegrees
       : null;

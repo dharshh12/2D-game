@@ -13,8 +13,8 @@
     <h1>Moonlit Cove</h1>
     <div id="level-one-content">
       <section class="level-intro" aria-label="Level 1 objective">
-        <p class="level-label">LEVEL 1 · SHELTERED COVE</p>
-        <p class="level-objective">Visit both astrolabe nodes, align their altitude rings, and triangulate the Cove Guide before dawn. Move with WASD or the pad; use E to attune, 1–3 to select a ring, and the arrow keys to align. Moon-tide eddies are dormant in this tutorial.</p>
+        <p class="level-label" id="level-label">LEVEL 1 · SHELTERED COVE</p>
+        <p class="level-objective" id="level-objective">Visit both astrolabe nodes, align their altitude rings, and triangulate the Cove Guide before dawn. Move with WASD or the pad; use E to attune, 1–3 to select a ring, and the arrow keys to align. Moon-tide eddies are dormant in this tutorial.</p>
       </section>
       <canvas
         id="game-canvas"
@@ -24,7 +24,7 @@
         Your browser does not support the HTML canvas element.
       </canvas>
       <section class="objective-hud" role="group" aria-label="Level 1 objectives">
-        <p class="objective-heading">LEVEL 1 OBJECTIVES</p>
+        <p class="objective-heading" id="objective-heading">LEVEL 1 OBJECTIVES</p>
         <div class="objective-row" id="ring-objective-row">
           <span class="objective-check" id="ring-objective-check" aria-hidden="true">○</span>
           <span class="objective-copy">
@@ -36,7 +36,7 @@
         <div class="objective-row" id="bearing-objective-row">
           <span class="objective-check" id="bearing-objective-check" aria-hidden="true">○</span>
           <span class="objective-copy">
-            <span class="objective-name">Triangulate the Cove Guide</span>
+            <span class="objective-name" id="bearing-objective-name">Triangulate the Cove Guide</span>
             <span class="objective-detail" id="bearing-objective-detail">Waiting for a forward fix</span>
           </span>
           <span class="objective-status" id="bearing-objective-status">In progress</span>
@@ -78,16 +78,13 @@
         <button type="button" id="next-level-button" class="interact-button" hidden>
           Continue to Level 2
         </button>
+        <button type="button" id="level-one-button" class="interact-button" hidden>
+          Return to Level 1
+        </button>
         <button type="button" id="restart-button" class="interact-button" hidden>Restart</button>
       </div>
       <p class="game-status" id="game-status" aria-live="polite">Initializing game…</p>
     </div>
-    <section id="level2-preview" class="level2-preview" aria-labelledby="level2-title" hidden>
-      <p class="level-label">LEVEL 2 UNLOCKED</p>
-      <h2 id="level2-title">Level 2</h2>
-      <p>Level 1 is complete. Level 2 gameplay will be introduced in the next level phase.</p>
-      <button type="button" id="replay-level-one-button" class="interact-button">Replay Level 1</button>
-    </section>
   </main>
 </body>
 </html>

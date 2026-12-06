@@ -291,45 +291,8 @@ h1 {
   font-size: 0.8em;
 }
 
-.level2-preview {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  margin-top: 24px;
-  padding: 32px 20px;
-  border: 1px solid #394a60;
-  border-radius: 12px;
-  background: #19283b;
-}
-
-#level2-preview[hidden] {
+.game-controls .interact-button[hidden] {
   display: none;
-}
-
-.level2-preview h2,
-.level2-preview p {
-  margin: 0;
-}
-
-.level2-preview h2 {
-  color: #f2dfc6;
-  font-size: 1.4rem;
-  font-weight: 500;
-}
-
-.level2-preview p:not(.level-label) {
-  max-width: 480px;
-  color: #bbc1c8;
-  font-size: 0.88rem;
-  line-height: 1.5;
-}
-
-.level2-preview .level-label {
-  margin: 0;
-}
-
-.level2-preview .interact-button {
-  margin-top: 8px;
 }
 
 #next-level-button {
