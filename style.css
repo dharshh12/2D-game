@@ -36,6 +36,11 @@ h1 {
   box-shadow: 0 16px 48px rgb(0 0 0 / 35%);
 }
 
+#game-canvas:focus-visible {
+  outline: 2px solid #f2dfc6;
+  outline-offset: 4px;
+}
+
 .game-status {
   min-height: 1.5em;
   margin: 12px 0 0;

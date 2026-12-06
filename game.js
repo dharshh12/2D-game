@@ -17,7 +17,9 @@
     lastFrameTime: 0,
     hoveredTidepool: -1,
     interactionRipples: [],
-    draggingRig: null
+    draggingRig: null,
+    selectedRigIndex: 0,
+    selectedRingIndex: 0
   };
 
   const astrolabeRigs = [
@@ -31,9 +33,9 @@
       alignment: 0,
       radius: 34,
       rings: [
-        { radius: 34, flattening: 0.5, rotationOffset: 0 },
-        { radius: 27, flattening: 0.78, rotationOffset: 0.72 },
-        { radius: 19, flattening: 0.62, rotationOffset: -0.88 }
+        { radius: 34, flattening: 0.5, rotationOffset: 0, rotation: 0.25, alignment: 0 },
+        { radius: 27, flattening: 0.78, rotationOffset: 0.72, rotation: 0.97, alignment: 0 },
+        { radius: 19, flattening: 0.62, rotationOffset: -0.88, rotation: -0.63, alignment: 0 }
       ]
     },
     {
@@ -46,9 +48,9 @@
       alignment: 0,
       radius: 34,
       rings: [
-        { radius: 34, flattening: 0.5, rotationOffset: 0 },
-        { radius: 27, flattening: 0.78, rotationOffset: 0.82 },
-        { radius: 19, flattening: 0.62, rotationOffset: -0.7 }
+        { radius: 34, flattening: 0.5, rotationOffset: 0, rotation: -1.8, alignment: 0 },
+        { radius: 27, flattening: 0.78, rotationOffset: 0.82, rotation: -0.98, alignment: 0 },
+        { radius: 19, flattening: 0.62, rotationOffset: -0.7, rotation: -2.5, alignment: 0 }
       ]
     }
   ];
@@ -464,12 +466,17 @@
   }
 
   function updateRigAlignment(rig) {
+    rig.rotation = rig.rings[0].rotation;
     rig.targetAngle = Math.atan2(
       bearingSystem.targetStar.y - rig.y,
       bearingSystem.targetStar.x - rig.x
     );
-    const difference = Math.abs(normalizeAngle(rig.rotation - rig.targetAngle));
-    rig.alignment = 1 - difference / Math.PI;
+    rig.rings.forEach((ring) => {
+      ring.targetRotation = rig.targetAngle + ring.rotationOffset;
+      const difference = Math.abs(normalizeAngle(ring.rotation - ring.targetRotation));
+      ring.alignment = 1 - difference / Math.PI;
+    });
+    rig.alignment = rig.rings.reduce((total, ring) => total + ring.alignment, 0) / rig.rings.length;
   }
 
   function crossProduct(ax, ay, bx, by) {
@@ -522,7 +529,7 @@
       : null;
     bearingSystem.locked = Boolean(
       bearingSystem.intersection
-      && astrolabeRigs.every((rig) => rig.alignment >= 0.985)
+      && astrolabeRigs.every((rig) => rig.rings.every((ring) => ring.alignment >= 0.985))
       && bearingSystem.targetError <= 12
     );
   }
@@ -602,21 +609,51 @@
   }
 
   function drawAstrolabeRigs() {
-    astrolabeRigs.forEach((rig) => {
+    astrolabeRigs.forEach((rig, rigIndex) => {
       updateRigAlignment(rig);
       context.save();
       context.translate(rig.x, rig.y);
 
       rig.rings.forEach((ring, index) => {
+        const selected = rigIndex === gameState.selectedRigIndex
+          && index === gameState.selectedRingIndex;
+        const aligned = ring.alignment >= 0.985;
+        const alignmentPulse = aligned
+          ? 0.78 + Math.sin(gameState.elapsedTime * 4) * 0.18
+          : 1;
         context.save();
-        context.rotate(rig.rotation + ring.rotationOffset);
+        context.rotate(ring.rotation);
         context.beginPath();
         context.ellipse(0, 0, ring.radius, ring.radius * ring.flattening, 0, 0, Math.PI * 2);
-        context.strokeStyle = index === 0
-          ? "rgba(228, 198, 148, 0.9)"
-          : "rgba(196, 205, 194, 0.72)";
-        context.lineWidth = index === 0 ? 1.8 : 1.2;
+        context.strokeStyle = aligned
+          ? `rgba(174, 241, 199, ${alignmentPulse})`
+          : index === 0
+            ? "rgba(228, 198, 148, 0.9)"
+            : "rgba(196, 205, 194, 0.72)";
+        context.lineWidth = selected ? 2.2 : index === 0 ? 1.8 : 1.2;
         context.stroke();
+        context.restore();
+
+        context.beginPath();
+        context.arc(0, 0, ring.radius + 3, -Math.PI / 2, -Math.PI / 2 + ring.alignment * Math.PI * 2);
+        context.strokeStyle = aligned ? "#baf3ce" : "rgba(208, 221, 202, 0.55)";
+        context.lineWidth = selected ? 1.8 : 1;
+        context.stroke();
+
+        const markerX = Math.sin(ring.rotation) * ring.radius * ring.flattening;
+        const markerY = -Math.cos(ring.rotation) * ring.radius * ring.flattening;
+        context.beginPath();
+        context.arc(markerX, markerY, selected ? 2.8 : 2.2, 0, Math.PI * 2);
+        context.fillStyle = aligned ? "#c8f7d8" : "#f1d6a5";
+        context.fill();
+
+        const targetX = Math.sin(ring.targetRotation) * ring.radius * ring.flattening;
+        const targetY = -Math.cos(ring.targetRotation) * ring.radius * ring.flattening;
+        context.save();
+        context.translate(targetX, targetY);
+        context.rotate(Math.PI / 4);
+        context.fillStyle = "rgba(255, 242, 207, 0.9)";
+        context.fillRect(-1.6, -1.6, 3.2, 3.2);
         context.restore();
       });
 
@@ -636,12 +673,6 @@
         context.stroke();
       }
       context.restore();
-
-      context.beginPath();
-      context.arc(0, 0, rig.radius + 6, -Math.PI / 2, -Math.PI / 2 + rig.alignment * Math.PI * 2);
-      context.strokeStyle = "rgba(155, 221, 193, 0.7)";
-      context.lineWidth = 2;
-      context.stroke();
 
       context.beginPath();
       context.moveTo(0, 0);
@@ -704,6 +735,50 @@
       }
     }
     return null;
+  }
+
+  function findAstrolabeRingAt(rig, x, y) {
+    const dx = x - rig.x;
+    const dy = y - rig.y;
+    let bestMatch = null;
+
+    rig.rings.forEach((ring, index) => {
+      const cosine = Math.cos(ring.rotation);
+      const sine = Math.sin(ring.rotation);
+      const localX = dx * cosine + dy * sine;
+      const localY = -dx * sine + dy * cosine;
+      const normalizedRadius = Math.sqrt(
+        (localX / ring.radius) ** 2
+        + (localY / (ring.radius * ring.flattening)) ** 2
+      );
+      const distance = Math.abs(normalizedRadius - 1) * ring.radius * ring.flattening;
+      if (!bestMatch || distance < bestMatch.distance) {
+        bestMatch = { index, distance };
+      }
+    });
+
+    return bestMatch && bestMatch.distance <= 8 ? bestMatch : null;
+  }
+
+  function updateRingFeedback(rig, ring, ringIndex) {
+    if (bearingSystem.locked) {
+      status.textContent = `Two-node star bearing locked at ${String(Math.round(bearingSystem.bearingDegrees) % 360).padStart(3, "0")}°.`;
+    } else if (ring.alignment >= 0.985) {
+      status.textContent = `${rig.label} altitude ring ${ringIndex + 1} aligned.`;
+    } else {
+      status.textContent = `${rig.label} · Ring ${ringIndex + 1}: ${Math.round(ring.alignment * 100)}% aligned.`;
+    }
+  }
+
+  function rotateAltitudeRing(rigIndex, ringIndex, amount) {
+    const rig = astrolabeRigs[rigIndex];
+    const ring = rig.rings[ringIndex];
+    ring.rotation = normalizeAngle(ring.rotation + amount);
+    if (ringIndex === 0) {
+      rig.rotation = ring.rotation;
+    }
+    updateBearingSystem();
+    updateRingFeedback(rig, ring, ringIndex);
   }
 
   function drawAstralUnits() {
@@ -816,20 +891,26 @@
       if (drag.mode === "move") {
         drag.rig.x = Math.max(48, Math.min(gameConfig.width - 48, position.x + drag.offsetX));
         drag.rig.y = Math.max(315, Math.min(gameConfig.height - 48, position.y + drag.offsetY));
+        updateBearingSystem();
+        status.textContent = `Moving ${drag.rig.label}.`;
       } else {
         const pointerAngle = Math.atan2(position.y - drag.rig.y, position.x - drag.rig.x);
-        drag.rig.rotation = normalizeAngle(
-          drag.rig.rotation + normalizeAngle(pointerAngle - drag.pointerAngle)
+        const ring = drag.rig.rings[drag.ringIndex];
+        ring.rotation = normalizeAngle(
+          drag.startRotation + normalizeAngle(pointerAngle - drag.startPointerAngle)
         );
-        drag.pointerAngle = pointerAngle;
+        if (drag.ringIndex === 0) {
+          drag.rig.rotation = ring.rotation;
+        }
         updateBearingSystem();
-        status.textContent = `${drag.rig.label} alignment: ${Math.round(drag.rig.alignment * 100)}%.`;
+        updateRingFeedback(drag.rig, ring, drag.ringIndex);
       }
       return;
     }
 
     const astrolabe = findAstrolabeAt(position.x, position.y);
     if (astrolabe) {
+      gameState.selectedRigIndex = astrolabeRigs.indexOf(astrolabe.rig);
       gameState.hoveredTidepool = -1;
       canvas.style.cursor = "grab";
       return;
@@ -852,19 +933,27 @@
     const position = getCanvasPosition(event);
     const astrolabe = findAstrolabeAt(position.x, position.y);
     if (astrolabe) {
-      const mode = astrolabe.distance <= 11 ? "move" : "rotate";
+      const rigIndex = astrolabeRigs.indexOf(astrolabe.rig);
+      gameState.selectedRigIndex = rigIndex;
+      const ringHit = findAstrolabeRingAt(astrolabe.rig, position.x, position.y);
+      const mode = astrolabe.distance <= 11 ? "move" : "ring";
+      const ringIndex = ringHit ? ringHit.index : 0;
+      gameState.selectedRingIndex = ringIndex;
       gameState.draggingRig = {
         rig: astrolabe.rig,
         mode,
-        pointerAngle: Math.atan2(position.y - astrolabe.rig.y, position.x - astrolabe.rig.x),
+        ringIndex,
+        startPointerAngle: Math.atan2(position.y - astrolabe.rig.y, position.x - astrolabe.rig.x),
+        startRotation: astrolabe.rig.rings[ringIndex].rotation,
         offsetX: astrolabe.rig.x - position.x,
         offsetY: astrolabe.rig.y - position.y
       };
       canvas.style.cursor = mode === "move" ? "move" : "grabbing";
+      canvas.focus();
       canvas.setPointerCapture(event.pointerId);
       status.textContent = mode === "move"
         ? "Moving astrolabe rig."
-        : "Rotate the rings to align the star indicator.";
+        : `Adjusting ${astrolabe.rig.label} ring ${ringIndex + 1}.`;
       return;
     }
 
@@ -889,15 +978,19 @@
       return;
     }
 
-    const rig = gameState.draggingRig.rig;
+    const drag = gameState.draggingRig;
+    const rig = drag.rig;
+    const ring = rig.rings[drag.ringIndex];
     gameState.draggingRig = null;
     updateBearingSystem();
     canvas.style.cursor = "default";
-    status.textContent = bearingSystem.locked
-      ? `Two-node star bearing locked at ${String(Math.round(bearingSystem.bearingDegrees) % 360).padStart(3, "0")}°.`
-      : rig.alignment > 0.92
-        ? `${rig.label} aligned. Align the other node to calculate the star bearing.`
-        : "Align both astrolabe nodes with the guide star to calculate its bearing.";
+    if (drag.mode === "ring") {
+      updateRingFeedback(rig, ring, drag.ringIndex);
+    } else {
+      status.textContent = bearingSystem.locked
+        ? `Two-node star bearing locked at ${String(Math.round(bearingSystem.bearingDegrees) % 360).padStart(3, "0")}°.`
+        : "Rig moved. Align its altitude rings with the guide star.";
+    }
     if (canvas.hasPointerCapture(event.pointerId)) {
       canvas.releasePointerCapture(event.pointerId);
     }
@@ -905,6 +998,33 @@
 
   canvas.addEventListener("pointerup", finishRigDrag);
   canvas.addEventListener("pointercancel", finishRigDrag);
+
+  canvas.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault();
+      const direction = event.key === "ArrowDown" ? 1 : -1;
+      gameState.selectedRigIndex = (
+        gameState.selectedRigIndex + direction + astrolabeRigs.length
+      ) % astrolabeRigs.length;
+      const selectedRig = astrolabeRigs[gameState.selectedRigIndex];
+      status.textContent = `Selected ${selectedRig.label}. Choose an altitude ring with 1–3.`;
+      return;
+    }
+
+    if (event.key === "1" || event.key === "2" || event.key === "3") {
+      gameState.selectedRingIndex = Number(event.key) - 1;
+      const selectedRig = astrolabeRigs[gameState.selectedRigIndex];
+      const selectedRing = selectedRig.rings[gameState.selectedRingIndex];
+      status.textContent = `${selectedRig.label} ring ${gameState.selectedRingIndex + 1}: ${Math.round(selectedRing.alignment * 100)}% aligned.`;
+      return;
+    }
+
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      const direction = event.key === "ArrowRight" ? 1 : -1;
+      rotateAltitudeRing(gameState.selectedRigIndex, gameState.selectedRingIndex, direction * 0.04);
+    }
+  });
 
   function gameLoop(timestamp) {
     if (!gameState.isRunning) {
@@ -930,6 +1050,6 @@
 
   gameState.isRunning = true;
   updateBearingSystem();
-  status.textContent = "Align both astrolabe nodes with the guide star to calculate its bearing.";
+  status.textContent = "Drag rings or use 1–3 + ←/→; ↑/↓ switches rigs. Drag a hub to move it.";
   window.requestAnimationFrame(gameLoop);
 })();
