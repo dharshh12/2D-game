@@ -11,6 +11,15 @@
     textColor: "#eef2ff"
   };
 
+  const batteryConfig = {
+    capacity: 100,
+    travelDrainPerPixel: 0.018,
+    astrolabeDrainPerRadian: 6,
+    rechargeDelay: 0.75,
+    travelRechargePerSecond: 4,
+    astrolabeRechargePerSecond: 6
+  };
+
   const gameState = {
     isRunning: false,
     elapsedTime: 0,
@@ -25,7 +34,13 @@
     nearbyStationIndex: -1,
     dawnRemaining: gameConfig.dawnDurationSeconds,
     objectiveComplete: false,
-    timeExpired: false
+    timeExpired: false,
+    batteries: {
+      travel: batteryConfig.capacity,
+      astrolabe: batteryConfig.capacity
+    },
+    batteryLastUsed: { travel: 0, astrolabe: 0 },
+    batteryWarnings: { astrolabe: false }
   };
 
   const astrolabeRigs = [
@@ -147,6 +162,18 @@
   const canvas = document.getElementById("game-canvas");
   const status = document.getElementById("game-status");
   const restartButton = document.getElementById("restart-button");
+  const batteryHud = [
+    {
+      key: "travel",
+      meter: document.getElementById("travel-battery"),
+      value: document.getElementById("travel-battery-value")
+    },
+    {
+      key: "astrolabe",
+      meter: document.getElementById("tuning-battery"),
+      value: document.getElementById("tuning-battery-value")
+    }
+  ];
   const context = canvas.getContext("2d");
   const sceneCanvas = document.createElement("canvas");
   const sceneContext = sceneCanvas.getContext("2d");
@@ -176,7 +203,9 @@
     updateDawnCountdown(deltaTime);
     if (!isGameFinished()) {
       updatePlayer(deltaTime);
+      updateBatteryRecharge(deltaTime);
     }
+    updateBatteryHud();
   }
 
   function isGameFinished() {
@@ -219,26 +248,61 @@
   }
 
   function updatePlayer(deltaTime) {
-    const horizontal = Number(gameState.playerKeys.has("d")) - Number(gameState.playerKeys.has("a"));
-    const vertical = Number(gameState.playerKeys.has("s")) - Number(gameState.playerKeys.has("w"));
+    const horizontal = gameState.batteries.travel > 0
+      ? Number(gameState.playerKeys.has("d")) - Number(gameState.playerKeys.has("a"))
+      : 0;
+    const vertical = gameState.batteries.travel > 0
+      ? Number(gameState.playerKeys.has("s")) - Number(gameState.playerKeys.has("w"))
+      : 0;
     const inputLength = Math.hypot(horizontal, vertical);
     const inputX = inputLength ? horizontal / inputLength : 0;
     const inputY = inputLength ? vertical / inputLength : 0;
     const speed = 180;
     const acceleration = inputLength ? 900 : 1100;
 
-    playerIndicator.velocityX = approach(
-      playerIndicator.velocityX,
-      inputX * speed,
-      acceleration * deltaTime
+    if (gameState.batteries.travel > 0) {
+      playerIndicator.velocityX = approach(
+        playerIndicator.velocityX,
+        inputX * speed,
+        acceleration * deltaTime
+      );
+      playerIndicator.velocityY = approach(
+        playerIndicator.velocityY,
+        inputY * speed,
+        acceleration * deltaTime
+      );
+    } else {
+      playerIndicator.velocityX = 0;
+      playerIndicator.velocityY = 0;
+    }
+
+    const requestedX = playerIndicator.velocityX * deltaTime;
+    const requestedY = playerIndicator.velocityY * deltaTime;
+    const requestedDistance = Math.hypot(requestedX, requestedY);
+    const maxAffordableDistance = gameState.batteries.travel
+      / batteryConfig.travelDrainPerPixel;
+    const movementScale = requestedDistance > maxAffordableDistance && requestedDistance > 0
+      ? maxAffordableDistance / requestedDistance
+      : 1;
+    const startX = playerIndicator.x;
+    const startY = playerIndicator.y;
+    movePlayerAxis("x", requestedX * movementScale);
+    movePlayerAxis("y", requestedY * movementScale);
+    const distanceMoved = Math.hypot(
+      playerIndicator.x - startX,
+      playerIndicator.y - startY
     );
-    playerIndicator.velocityY = approach(
-      playerIndicator.velocityY,
-      inputY * speed,
-      acceleration * deltaTime
-    );
-    movePlayerAxis("x", playerIndicator.velocityX * deltaTime);
-    movePlayerAxis("y", playerIndicator.velocityY * deltaTime);
+    if (distanceMoved > 0) {
+      const previousBattery = gameState.batteries.travel;
+      gameState.batteries.travel = Math.max(
+        0,
+        previousBattery - distanceMoved * batteryConfig.travelDrainPerPixel
+      );
+      gameState.batteryLastUsed.travel = gameState.elapsedTime;
+      if (previousBattery > 0 && gameState.batteries.travel === 0) {
+        status.textContent = "Travel battery depleted · release movement controls to recharge.";
+      }
+    }
 
     if (inputLength) {
       const desiredAngle = Math.atan2(inputY, inputX);
@@ -264,6 +328,60 @@
         ? `Near ${astrolabeRigs[nearbyStationIndex].label} · press E or Interact to attune.`
         : "Explore with WASD or the pad; move close to a rig and interact.";
     }
+  }
+
+  function updateBatteryRecharge(deltaTime) {
+    const moving = ["w", "a", "s", "d"].some((key) => gameState.playerKeys.has(key));
+    if (!moving
+      && gameState.elapsedTime - gameState.batteryLastUsed.travel >= batteryConfig.rechargeDelay) {
+      gameState.batteries.travel = Math.min(
+        batteryConfig.capacity,
+        gameState.batteries.travel + deltaTime * batteryConfig.travelRechargePerSecond
+      );
+    }
+    if (gameState.elapsedTime - gameState.batteryLastUsed.astrolabe
+      >= batteryConfig.rechargeDelay) {
+      gameState.batteries.astrolabe = Math.min(
+        batteryConfig.capacity,
+        gameState.batteries.astrolabe
+          + deltaTime * batteryConfig.astrolabeRechargePerSecond
+      );
+      if (gameState.batteries.astrolabe > 0) {
+        gameState.batteryWarnings.astrolabe = false;
+      }
+    }
+  }
+
+  function updateBatteryHud() {
+    batteryHud.forEach((gauge) => {
+      const level = Math.round(gameState.batteries[gauge.key]);
+      if (gauge.meter.value !== level) {
+        gauge.meter.value = level;
+      }
+      const label = `${level}%`;
+      if (gauge.value.textContent !== label) {
+        gauge.value.textContent = label;
+      }
+      gauge.meter.classList.toggle("low", level <= 20);
+    });
+  }
+
+  function consumeAstrolabeBattery(amount) {
+    if (amount <= 0) {
+      return true;
+    }
+    if (gameState.batteries.astrolabe < amount) {
+      gameState.batteryLastUsed.astrolabe = gameState.elapsedTime;
+      if (!gameState.batteryWarnings.astrolabe) {
+        status.textContent = "Astrolabe battery depleted · pause tuning to recharge.";
+        gameState.batteryWarnings.astrolabe = true;
+      }
+      return false;
+    }
+
+    gameState.batteries.astrolabe = Math.max(0, gameState.batteries.astrolabe - amount);
+    gameState.batteryLastUsed.astrolabe = gameState.elapsedTime;
+    return true;
   }
 
   function playerCollidesAt(x, y) {
@@ -363,11 +481,17 @@
     gameState.dawnRemaining = gameConfig.dawnDurationSeconds;
     gameState.objectiveComplete = false;
     gameState.timeExpired = false;
+    gameState.batteries.travel = batteryConfig.capacity;
+    gameState.batteries.astrolabe = batteryConfig.capacity;
+    gameState.batteryLastUsed.travel = 0;
+    gameState.batteryLastUsed.astrolabe = 0;
+    gameState.batteryWarnings.astrolabe = false;
     playerKeysClear();
     restartButton.hidden = true;
     canvas.style.cursor = "default";
     updateBearingSystem();
-    status.textContent = "Click the scene for keyboard controls · WASD or pad to move · E near a rig to interact.";
+    updateBatteryHud();
+    status.textContent = "WASD or pad moves (Travel battery) · ring turns use Tuning · rest to recharge.";
     canvas.focus();
   }
 
@@ -1095,6 +1219,9 @@
   function rotateAltitudeRing(rigIndex, ringIndex, amount) {
     const rig = astrolabeRigs[rigIndex];
     const ring = rig.rings[ringIndex];
+    if (!consumeAstrolabeBattery(Math.abs(amount) * batteryConfig.astrolabeDrainPerRadian)) {
+      return;
+    }
     ring.rotation = normalizeAngle(ring.rotation + amount);
     if (ringIndex === 0) {
       rig.rotation = ring.rotation;
@@ -1304,9 +1431,16 @@
       } else {
         const pointerAngle = Math.atan2(position.y - drag.rig.y, position.x - drag.rig.x);
         const ring = drag.rig.rings[drag.ringIndex];
-        ring.rotation = normalizeAngle(
+        const nextRotation = normalizeAngle(
           drag.startRotation + normalizeAngle(pointerAngle - drag.startPointerAngle)
         );
+        const rotationDelta = normalizeAngle(nextRotation - ring.rotation);
+        if (!consumeAstrolabeBattery(
+          Math.abs(rotationDelta) * batteryConfig.astrolabeDrainPerRadian
+        )) {
+          return;
+        }
+        ring.rotation = nextRotation;
         if (drag.ringIndex === 0) {
           drag.rig.rotation = ring.rotation;
         }
@@ -1520,6 +1654,7 @@
 
   gameState.isRunning = true;
   updateBearingSystem();
-  status.textContent = "Click the scene for keyboard controls · WASD or pad to move · E near a rig to interact.";
+  updateBatteryHud();
+  status.textContent = "Click scene for keys · WASD/pad uses Travel; ring turns use Tuning · rest to recharge.";
   window.requestAnimationFrame(gameLoop);
 })();

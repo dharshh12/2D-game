@@ -14,10 +14,26 @@
     <canvas
       id="game-canvas"
       tabindex="0"
-      aria-label="A sheltered rocky cove at twilight with a marked Cove Guide target star. Complete the star triangulation within three minutes before dawn. Focus the scene, then use W A S D to move, or use the on-screen pad. Move near an astrolabe rig and press E or Interact to attune. Use keys 1 to 3 and the left and right arrows to rotate its rings; use up and down arrows to select a rig."
+      aria-label="A sheltered rocky cove at twilight with a marked Cove Guide target star. Complete the star triangulation within three minutes before dawn. The Travel battery drains during movement; the Tuning battery drains when rotating rings. Both recharge while idle. Focus the scene, then use W A S D to move, or use the on-screen pad. Move near an astrolabe rig and press E or Interact to attune. Use keys 1 to 3 and the left and right arrows to rotate its rings; use up and down arrows to select a rig."
     >
       Your browser does not support the HTML canvas element.
     </canvas>
+    <div class="battery-hud" role="group" aria-label="Independent battery levels">
+      <div class="battery-meter">
+        <div class="battery-label">
+          <span>Travel</span>
+          <span id="travel-battery-value">100%</span>
+        </div>
+        <progress id="travel-battery" max="100" value="100" aria-label="Travel battery"></progress>
+      </div>
+      <div class="battery-meter">
+        <div class="battery-label">
+          <span>Tuning</span>
+          <span id="tuning-battery-value">100%</span>
+        </div>
+        <progress id="tuning-battery" max="100" value="100" aria-label="Astrolabe tuning battery"></progress>
+      </div>
+    </div>
     <div class="game-controls" aria-label="Player controls">
       <div class="movement-pad" role="group" aria-label="Move the player">
         <button type="button" class="movement-control move-up" data-move="w" aria-label="Move up">↑</button>

@@ -41,6 +41,70 @@ h1 {
   outline-offset: 4px;
 }
 
+.battery-hud {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid #394a60;
+  border-radius: 8px;
+  background: #19283b;
+}
+
+.battery-meter {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.battery-label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 3px;
+  color: #e4d7bf;
+  font-size: 0.75rem;
+}
+
+.battery-meter progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: #344356;
+}
+
+.battery-meter progress::-webkit-progress-bar {
+  border-radius: 999px;
+  background: #344356;
+}
+
+.battery-meter progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: #baf3ce;
+}
+
+.battery-meter:nth-child(2) progress::-webkit-progress-value {
+  background: #e7c995;
+}
+
+.battery-meter progress.low::-webkit-progress-value {
+  background: #ff9d87;
+}
+
+.battery-meter progress {
+  accent-color: #baf3ce;
+}
+
+.battery-meter:nth-child(2) progress {
+  accent-color: #e7c995;
+}
+
+.battery-meter progress.low {
+  accent-color: #ff9d87;
+}
+
 .game-controls {
   display: flex;
   flex-wrap: wrap;
@@ -128,6 +192,11 @@ h1 {
 }
 
 @media (max-width: 420px) {
+  .battery-hud {
+    gap: 12px;
+    padding: 7px 9px;
+  }
+
   .game-controls {
     gap: 10px;
   }
