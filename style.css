@@ -163,6 +163,15 @@ h1 {
   background: #29394c;
 }
 
+#dash-button {
+  border-color: #789a8d;
+  color: #d5ffe2;
+}
+
+#dash-button:active {
+  background: #344f4b;
+}
+
 #restart-button[hidden] {
   display: none;
 }

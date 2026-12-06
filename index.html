@@ -14,7 +14,7 @@
     <canvas
       id="game-canvas"
       tabindex="0"
-      aria-label="A sheltered rocky cove at twilight with a marked Cove Guide target star. Complete the star triangulation within three minutes before dawn. The Travel battery drains during movement; the Tuning battery drains when rotating rings. Both recharge while idle. Focus the scene, then use W A S D to move, or use the on-screen pad. Move near an astrolabe rig and press E or Interact to attune. Use keys 1 to 3 and the left and right arrows to rotate its rings; use up and down arrows to select a rig."
+      aria-label="A sheltered rocky cove at twilight with a marked Cove Guide target star. Complete the star triangulation within three minutes before dawn. The Travel battery drains during movement and dashes; the Tuning battery drains when rotating rings. Both recharge while idle. Focus the scene, then use W A S D to move, or use the on-screen pad. Press Shift or the Dash button to dash, consuming 12 Travel battery. Move near an astrolabe rig and press E or Interact to attune. Use keys 1 to 3 and the left and right arrows to rotate its rings; use up and down arrows to select a rig."
     >
       Your browser does not support the HTML canvas element.
     </canvas>
@@ -43,6 +43,9 @@
       </div>
       <button type="button" id="interact-button" class="interact-button">
         Interact <span aria-hidden="true">E</span>
+      </button>
+      <button type="button" id="dash-button" class="interact-button" aria-label="Dash, costs 12 Travel battery">
+        Dash <span aria-hidden="true">Shift</span>
       </button>
       <button type="button" id="restart-button" class="interact-button" hidden>Restart</button>
     </div>

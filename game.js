@@ -17,7 +17,11 @@
     astrolabeDrainPerRadian: 6,
     rechargeDelay: 0.75,
     travelRechargePerSecond: 4,
-    astrolabeRechargePerSecond: 6
+    astrolabeRechargePerSecond: 6,
+    dashBatteryCost: 12,
+    dashDistance: 150,
+    dashDuration: 0.18,
+    dashCooldown: 0.65
   };
 
   const gameState = {
@@ -31,6 +35,10 @@
     selectedRigIndex: 0,
     selectedRingIndex: 0,
     playerKeys: new Set(),
+    dashRemaining: 0,
+    dashCooldownUntil: 0,
+    dashDirectionX: 0,
+    dashDirectionY: 0,
     nearbyStationIndex: -1,
     dawnRemaining: gameConfig.dawnDurationSeconds,
     objectiveComplete: false,
@@ -238,6 +246,42 @@
 
   function playerKeysClear() {
     gameState.playerKeys.clear();
+    gameState.dashRemaining = 0;
+  }
+
+  function startPlayerDash() {
+    if (isGameFinished()) {
+      return;
+    }
+
+    if (gameState.elapsedTime < gameState.dashCooldownUntil) {
+      status.textContent = "Dash recovering.";
+      return;
+    }
+
+    if (gameState.batteries.travel <= batteryConfig.dashBatteryCost) {
+      status.textContent = "Travel battery too low to dash · rest to recharge.";
+      return;
+    }
+
+    const horizontal = Number(gameState.playerKeys.has("d"))
+      - Number(gameState.playerKeys.has("a"));
+    const vertical = Number(gameState.playerKeys.has("s"))
+      - Number(gameState.playerKeys.has("w"));
+    const inputLength = Math.hypot(horizontal, vertical);
+    gameState.dashDirectionX = inputLength
+      ? horizontal / inputLength
+      : Math.cos(playerIndicator.facingAngle);
+    gameState.dashDirectionY = inputLength
+      ? vertical / inputLength
+      : Math.sin(playerIndicator.facingAngle);
+    gameState.dashRemaining = batteryConfig.dashDuration;
+    gameState.dashCooldownUntil = gameState.elapsedTime + batteryConfig.dashCooldown;
+    gameState.batteries.travel -= batteryConfig.dashBatteryCost;
+    gameState.batteryLastUsed.travel = gameState.elapsedTime;
+    playerIndicator.velocityX = 0;
+    playerIndicator.velocityY = 0;
+    status.textContent = "Dash! Travel battery used.";
   }
 
   function approach(value, target, amount) {
@@ -248,6 +292,10 @@
   }
 
   function updatePlayer(deltaTime) {
+    if (gameState.batteries.travel <= 0) {
+      gameState.dashRemaining = 0;
+    }
+    const dashing = gameState.dashRemaining > 0;
     const horizontal = gameState.batteries.travel > 0
       ? Number(gameState.playerKeys.has("d")) - Number(gameState.playerKeys.has("a"))
       : 0;
@@ -276,14 +324,23 @@
       playerIndicator.velocityY = 0;
     }
 
-    const requestedX = playerIndicator.velocityX * deltaTime;
-    const requestedY = playerIndicator.velocityY * deltaTime;
+    const movementTime = dashing
+      ? Math.min(deltaTime, gameState.dashRemaining)
+      : deltaTime;
+    const dashSpeed = batteryConfig.dashDistance / batteryConfig.dashDuration;
+    const requestedX = dashing
+      ? gameState.dashDirectionX * dashSpeed * movementTime
+      : playerIndicator.velocityX * deltaTime;
+    const requestedY = dashing
+      ? gameState.dashDirectionY * dashSpeed * movementTime
+      : playerIndicator.velocityY * deltaTime;
     const requestedDistance = Math.hypot(requestedX, requestedY);
     const maxAffordableDistance = gameState.batteries.travel
       / batteryConfig.travelDrainPerPixel;
     const movementScale = requestedDistance > maxAffordableDistance && requestedDistance > 0
       ? maxAffordableDistance / requestedDistance
       : 1;
+    const intendedDistance = requestedDistance * movementScale;
     const startX = playerIndicator.x;
     const startY = playerIndicator.y;
     movePlayerAxis("x", requestedX * movementScale);
@@ -301,6 +358,14 @@
       gameState.batteryLastUsed.travel = gameState.elapsedTime;
       if (previousBattery > 0 && gameState.batteries.travel === 0) {
         status.textContent = "Travel battery depleted · release movement controls to recharge.";
+      }
+    }
+
+    if (dashing) {
+      gameState.dashRemaining = Math.max(0, gameState.dashRemaining - movementTime);
+      if (distanceMoved + playerCollision.stepSize < intendedDistance
+        || gameState.batteries.travel === 0) {
+        gameState.dashRemaining = 0;
       }
     }
 
@@ -472,6 +537,10 @@
     gameState.elapsedTime = 0;
     gameState.frameCount = 0;
     gameState.lastFrameTime = 0;
+    gameState.dashRemaining = 0;
+    gameState.dashCooldownUntil = 0;
+    gameState.dashDirectionX = 0;
+    gameState.dashDirectionY = 0;
     gameState.hoveredTidepool = -1;
     gameState.interactionRipples = [];
     gameState.draggingRig = null;
@@ -491,7 +560,7 @@
     canvas.style.cursor = "default";
     updateBearingSystem();
     updateBatteryHud();
-    status.textContent = "WASD or pad moves (Travel battery) · ring turns use Tuning · rest to recharge.";
+    status.textContent = "WASD/pad moves · Shift or Dash spends 12 Travel · ring turns use Tuning · rest to recharge.";
     canvas.focus();
   }
 
@@ -1281,9 +1350,38 @@
 
   function drawPlayerIndicators() {
     const pulse = 0.65 + Math.sin(gameState.elapsedTime * 2.4) * 0.2;
+    if (gameState.dashRemaining > 0) {
+      const directionX = gameState.dashDirectionX;
+      const directionY = gameState.dashDirectionY;
+      const centerY = playerIndicator.y - playerCollision.centerOffsetY;
+      const alpha = Math.min(0.75, gameState.dashRemaining / batteryConfig.dashDuration);
+      context.save();
+      context.globalAlpha = alpha;
+      context.strokeStyle = "#baf3ce";
+      context.lineCap = "round";
+      context.shadowColor = "#baf3ce";
+      context.shadowBlur = 12;
+      [-5, 0, 5].forEach((offset) => {
+        const perpendicularX = -directionY * offset;
+        const perpendicularY = directionX * offset;
+        context.lineWidth = offset === 0 ? 4 : 2;
+        context.beginPath();
+        context.moveTo(
+          playerIndicator.x - directionX * 48 + perpendicularX,
+          centerY - directionY * 48 + perpendicularY
+        );
+        context.lineTo(
+          playerIndicator.x - directionX * 14 + perpendicularX,
+          centerY - directionY * 14 + perpendicularY
+        );
+        context.stroke();
+      });
+      context.restore();
+    }
+
     context.globalAlpha = pulse;
-    context.strokeStyle = "#d9f1e4";
-    context.lineWidth = 1.5;
+    context.strokeStyle = gameState.dashRemaining > 0 ? "#baf3ce" : "#d9f1e4";
+    context.lineWidth = gameState.dashRemaining > 0 ? 2.5 : 1.5;
     context.beginPath();
     context.arc(playerIndicator.x, playerIndicator.y - 13, 12, 0, Math.PI * 2);
     context.stroke();
@@ -1558,6 +1656,14 @@
       return;
     }
 
+    if (event.key === "Shift") {
+      event.preventDefault();
+      if (!event.repeat) {
+        startPlayerDash();
+      }
+      return;
+    }
+
     if (key === "e") {
       event.preventDefault();
       if (!event.repeat) {
@@ -1628,6 +1734,7 @@
     "click",
     interactWithNearbyStation
   );
+  document.getElementById("dash-button").addEventListener("click", startPlayerDash);
   restartButton.addEventListener("click", restartGame);
 
   function gameLoop(timestamp) {
@@ -1655,6 +1762,6 @@
   gameState.isRunning = true;
   updateBearingSystem();
   updateBatteryHud();
-  status.textContent = "Click scene for keys · WASD/pad uses Travel; ring turns use Tuning · rest to recharge.";
+  status.textContent = "WASD/pad moves · Shift or Dash spends 12 Travel · ring turns use Tuning · rest to recharge.";
   window.requestAnimationFrame(gameLoop);
 })();
