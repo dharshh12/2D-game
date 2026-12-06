@@ -26,6 +26,26 @@ h1 {
   color: #f2dfc6;
 }
 
+.level-intro {
+  margin: -8px 0 16px;
+}
+
+.level-label {
+  margin: 0 0 4px;
+  color: #b8ecde;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.level-objective {
+  max-width: 680px;
+  margin: 0 auto;
+  color: #bbc1c8;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
 #game-canvas {
   display: block;
   width: 100%;
@@ -232,6 +252,14 @@ h1 {
 }
 
 @media (max-width: 420px) {
+  .level-intro {
+    margin-bottom: 12px;
+  }
+
+  .level-objective {
+    font-size: 0.72rem;
+  }
+
   .battery-hud {
     gap: 12px;
     padding: 7px 9px;

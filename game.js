@@ -11,6 +11,10 @@
     textColor: "#eef2ff"
   };
 
+  const levelConfig = {
+    moonTideEddiesEnabled: false
+  };
+
   const batteryConfig = {
     capacity: 100,
     travelDrainPerPixel: 0.018,
@@ -135,7 +139,7 @@
   const moonTideState = {
     recession: 0,
     eddyPhase: 0,
-    eddyActivity: 1
+    eddyActivity: levelConfig.moonTideEddiesEnabled ? 1 : 0
   };
   const moonTideEddies = [
     { x: 330, y: 432, phase: 0.3, radius: 21, driftX: 18, driftY: 6 },
@@ -271,8 +275,12 @@
       0,
       Math.min(1, 1 - gameState.dawnRemaining / gameConfig.dawnDurationSeconds)
     );
-    moonTideState.eddyActivity = 1 - moonTideState.recession * 0.45;
-    moonTideState.eddyPhase += deltaTime * (0.7 + moonTideState.recession * 0.35);
+    if (levelConfig.moonTideEddiesEnabled) {
+      moonTideState.eddyActivity = 1 - moonTideState.recession * 0.45;
+      moonTideState.eddyPhase += deltaTime * (0.7 + moonTideState.recession * 0.35);
+    } else {
+      moonTideState.eddyActivity = 0;
+    }
     poolObstacles.forEach((obstacle) => {
       obstacle.active = moonTideState.recession < obstacle.clearsAt;
     });
@@ -604,7 +612,7 @@
     gameState.dashDirectionY = 0;
     moonTideState.recession = 0;
     moonTideState.eddyPhase = 0;
-    moonTideState.eddyActivity = 1;
+    moonTideState.eddyActivity = levelConfig.moonTideEddiesEnabled ? 1 : 0;
     gameState.lastObstacleNotice = Number.NEGATIVE_INFINITY;
     poolObstacles.forEach((obstacle) => {
       obstacle.active = true;
@@ -775,6 +783,10 @@
   }
 
   function drawMoonTideEddies() {
+    if (!levelConfig.moonTideEddiesEnabled || moonTideState.eddyActivity <= 0) {
+      return;
+    }
+
     moonTideEddies.forEach((eddy) => {
       const phase = moonTideState.eddyPhase + eddy.phase;
       const x = eddy.x + Math.sin(phase * 0.72) * eddy.driftX;
