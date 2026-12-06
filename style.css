@@ -8,8 +8,8 @@ body {
   display: grid;
   place-items: center;
   padding: 24px;
-  color: #eef2ff;
-  background: #101522;
+  color: #f0e9df;
+  background: #101b2c;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -21,21 +21,24 @@ body {
 h1 {
   margin: 0 0 16px;
   font-size: clamp(1.5rem, 5vw, 2rem);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: #f2dfc6;
 }
 
 #game-canvas {
   display: block;
   width: 100%;
   height: auto;
-  border: 1px solid #39445e;
+  border: 1px solid #657182;
   border-radius: 8px;
-  background: #182238;
-  box-shadow: 0 16px 48px rgb(0 0 0 / 25%);
+  background: #17243d;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 35%);
 }
 
 .game-status {
   min-height: 1.5em;
   margin: 12px 0 0;
-  color: #aab6d3;
+  color: #bbc1c8;
   font-size: 0.9rem;
 }
