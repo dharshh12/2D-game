@@ -28,6 +28,9 @@
     dashCooldown: 0.65,
     moveSpeed: 180
   };
+  const audioConfig = { enabled: true };
+  let audioContext = null;
+  let lastRingToneAt = Number.NEGATIVE_INFINITY;
 
   const gameState = {
     isRunning: false,
@@ -330,6 +333,7 @@
   const nextLevelButton = document.getElementById("next-level-button");
   const levelOneButton = document.getElementById("level-one-button");
   const dashButton = document.getElementById("dash-button");
+  const soundButton = document.getElementById("sound-button");
   const paceButton = document.getElementById("pace-button");
   const energyFeedback = document.getElementById("energy-feedback");
   const eddyFeedback = document.getElementById("eddy-feedback");
@@ -396,6 +400,7 @@
     gameState.interactionRipples = gameState.interactionRipples.filter(
       (ripple) => gameState.elapsedTime - ripple.startedAt < 1.2
     );
+    updateRingAnimations(deltaTime);
     updateBearingSystem();
     updateDawnCountdown(deltaTime);
     updateDawnHud();
@@ -417,6 +422,7 @@
     }
     if (gameState.levelObjectives.complete) {
       gameState.objectiveComplete = true;
+      playSoundEffect("complete");
       playerKeysClear();
       gameState.draggingRig = null;
       restartButton.hidden = false;
@@ -472,6 +478,120 @@
     const heading = warning ? "DAWN APPROACHING" : "TIME TO DAWN";
     if (dawnHeadingLabel.textContent !== heading) {
       dawnHeadingLabel.textContent = heading;
+    }
+  }
+
+  function configureSoundControl() {
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) {
+      audioConfig.enabled = false;
+      soundButton.disabled = true;
+      soundButton.textContent = "Sound unavailable";
+      soundButton.setAttribute("aria-label", "Sound effects unavailable");
+      soundButton.setAttribute("aria-pressed", "false");
+      return;
+    }
+    updateSoundButton();
+  }
+
+  function updateSoundButton() {
+    soundButton.textContent = `Sound: ${audioConfig.enabled ? "On" : "Off"}`;
+    soundButton.setAttribute("aria-label", audioConfig.enabled
+      ? "Mute sound effects"
+      : "Enable sound effects");
+    soundButton.setAttribute("aria-pressed", String(audioConfig.enabled));
+  }
+
+  function toggleSound() {
+    if (soundButton.disabled) {
+      return;
+    }
+    audioConfig.enabled = !audioConfig.enabled;
+    updateSoundButton();
+    status.textContent = audioConfig.enabled
+      ? "Sound effects enabled."
+      : "Sound effects muted.";
+    if (audioConfig.enabled) {
+      playSoundEffect("interact");
+    }
+  }
+
+  function getAudioContext() {
+    if (!audioConfig.enabled) {
+      return null;
+    }
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) {
+      return null;
+    }
+    if (!audioContext) {
+      audioContext = new AudioContextConstructor();
+    }
+    if (audioContext.state === "suspended") {
+      audioContext.resume().catch((error) => {
+        if (!audioConfig.enabled) {
+          return;
+        }
+        audioConfig.enabled = false;
+        updateSoundButton();
+        status.textContent = `Sound effects could not start: ${error.message}`;
+      });
+    }
+    return audioContext;
+  }
+
+  function scheduleTone(context, frequency, endFrequency, offset, duration, volume, waveform) {
+    const oscillator = context.createOscillator();
+    const envelope = context.createGain();
+    const startTime = context.currentTime + offset;
+    oscillator.type = waveform;
+    oscillator.frequency.setValueAtTime(frequency, startTime);
+    if (frequency !== endFrequency) {
+      oscillator.frequency.exponentialRampToValueAtTime(endFrequency, startTime + duration);
+    }
+    envelope.gain.setValueAtTime(0.0001, startTime);
+    envelope.gain.exponentialRampToValueAtTime(volume, startTime + 0.012);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+    oscillator.connect(envelope);
+    envelope.connect(context.destination);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + duration + 0.02);
+  }
+
+  function playSoundEffect(effect) {
+    const context = getAudioContext();
+    if (!context) {
+      return;
+    }
+
+    const now = context.currentTime;
+    if (effect === "ring-turn") {
+      if (now - lastRingToneAt < 0.09) {
+        return;
+      }
+      lastRingToneAt = now;
+      scheduleTone(context, 510, 440, 0, 0.075, 0.012, "triangle");
+      return;
+    }
+
+    if (effect === "interact") {
+      scheduleTone(context, 660, 660, 0, 0.16, 0.022, "sine");
+      scheduleTone(context, 990, 990, 0.055, 0.2, 0.016, "sine");
+    } else if (effect === "water") {
+      scheduleTone(context, 410, 250, 0, 0.22, 0.025, "sine");
+      scheduleTone(context, 720, 420, 0.025, 0.14, 0.009, "sine");
+    } else if (effect === "alignment") {
+      scheduleTone(context, 523, 523, 0, 0.24, 0.035, "sine");
+      scheduleTone(context, 659, 659, 0.09, 0.26, 0.03, "sine");
+      scheduleTone(context, 784, 784, 0.18, 0.34, 0.03, "sine");
+    } else if (effect === "dash") {
+      scheduleTone(context, 160, 560, 0, 0.17, 0.04, "triangle");
+      scheduleTone(context, 760, 360, 0.015, 0.12, 0.014, "sine");
+    } else if (effect === "complete") {
+      scheduleTone(context, 523, 523, 0, 0.34, 0.035, "sine");
+      scheduleTone(context, 659, 659, 0.1, 0.36, 0.03, "sine");
+      scheduleTone(context, 784, 784, 0.2, 0.38, 0.03, "sine");
+      scheduleTone(context, 1047, 1047, 0.32, 0.52, 0.028, "sine");
     }
   }
 
@@ -631,6 +751,7 @@
     playerIndicator.velocityX = 0;
     playerIndicator.velocityY = 0;
     status.textContent = "Dash! Travel battery used.";
+    playSoundEffect("dash");
   }
 
   function approach(value, target, amount) {
@@ -973,6 +1094,7 @@
     gameState.selectedRigIndex = gameState.nearbyStationIndex;
     gameState.selectedRingIndex = 0;
     status.textContent = `Attuned to ${astrolabeRigs[gameState.selectedRigIndex].label} · select a ring and align it with the guide star.`;
+    playSoundEffect("interact");
   }
 
   function activateLevel(level) {
@@ -1046,6 +1168,7 @@
       rig.y = initialRig.y;
       rig.rings.forEach((ring, ringIndex) => {
         ring.rotation = initialRig.ringRotations[ringIndex];
+        ring.visualRotation = ring.rotation;
       });
     });
     playerIndicator.x = 402;
@@ -1272,6 +1395,25 @@
       context.quadraticCurveTo(x, y - 2, x + width, y);
       context.strokeStyle = `rgba(255, 225, 184, ${0.3 - ripple * 0.03})`;
       context.lineWidth = 1.4;
+      context.stroke();
+    }
+
+    for (let ripple = 0; ripple < 5; ripple += 1) {
+      const progress = (gameState.elapsedTime * 0.2 + ripple * 0.23) % 1;
+      const x = 92 + ripple * 152 + Math.sin(gameState.elapsedTime * 0.28 + ripple) * 7;
+      const y = 337 + (ripple % 2) * 15;
+      context.beginPath();
+      context.ellipse(
+        x,
+        y,
+        3 + progress * 17,
+        1.2 + progress * 3.2,
+        -0.04,
+        0,
+        Math.PI * 2
+      );
+      context.strokeStyle = `rgba(208, 235, 227, ${(1 - progress) * 0.2})`;
+      context.lineWidth = 0.9;
       context.stroke();
     }
   }
@@ -1584,6 +1726,19 @@
     rig.alignment = rig.rings.reduce((total, ring) => total + ring.alignment, 0) / rig.rings.length;
   }
 
+  function updateRingAnimations(deltaTime) {
+    const easing = 1 - Math.exp(-deltaTime * 16);
+    astrolabeRigs.forEach((rig) => {
+      rig.rings.forEach((ring) => {
+        if (typeof ring.visualRotation !== "number") {
+          ring.visualRotation = ring.rotation;
+        }
+        const difference = normalizeAngle(ring.rotation - ring.visualRotation);
+        ring.visualRotation = normalizeAngle(ring.visualRotation + difference * easing);
+      });
+    });
+  }
+
   function crossProduct(ax, ay, bx, by) {
     return ax * by - ay * bx;
   }
@@ -1811,6 +1966,25 @@
       : "rgba(255, 238, 198, 0.72)";
     context.lineWidth = 1;
     context.stroke();
+    context.save();
+    context.translate(target.x, target.y);
+    context.rotate(gameState.elapsedTime * 0.32);
+    context.globalAlpha = 0.62 + Math.sin(gameState.elapsedTime * 2) * 0.16;
+    context.setLineDash([2, 4]);
+    context.beginPath();
+    context.ellipse(0, 0, 14, 7, 0, 0, Math.PI * 2);
+    context.strokeStyle = targetColor;
+    context.lineWidth = 0.8;
+    context.stroke();
+    context.setLineDash([]);
+    for (let orbit = 0; orbit < 2; orbit += 1) {
+      const angle = gameState.elapsedTime * 0.9 + orbit * Math.PI;
+      context.beginPath();
+      context.arc(Math.cos(angle) * 14, Math.sin(angle) * 7, 1.2, 0, Math.PI * 2);
+      context.fillStyle = targetColor;
+      context.fill();
+    }
+    context.restore();
     context.font = "600 10px system-ui, sans-serif";
     context.textAlign = "left";
     context.textBaseline = "middle";
@@ -1870,13 +2044,18 @@
         const selected = rigIndex === gameState.selectedRigIndex
           && index === gameState.selectedRingIndex;
         const aligned = ring.alignment >= 0.985;
+        const visualRotation = typeof ring.visualRotation === "number"
+          ? ring.visualRotation
+          : ring.rotation;
         const alignmentPulse = aligned
           ? 0.78 + Math.sin(gameState.elapsedTime * 4) * 0.18
           : 1;
         context.save();
-        context.rotate(ring.rotation);
+        context.rotate(visualRotation);
         context.beginPath();
         context.ellipse(0, 0, ring.radius, ring.radius * ring.flattening, 0, 0, Math.PI * 2);
+        context.shadowColor = aligned ? "#baf3ce" : selected ? "#f1d6a5" : "transparent";
+        context.shadowBlur = aligned ? 6 + alignmentPulse * 3 : selected ? 4 : 0;
         context.strokeStyle = aligned
           ? `rgba(174, 241, 199, ${alignmentPulse})`
           : index === 0
@@ -1892,8 +2071,8 @@
         context.lineWidth = selected ? 1.8 : 1;
         context.stroke();
 
-        const markerX = Math.sin(ring.rotation) * ring.radius * ring.flattening;
-        const markerY = -Math.cos(ring.rotation) * ring.radius * ring.flattening;
+        const markerX = Math.sin(visualRotation) * ring.radius * ring.flattening;
+        const markerY = -Math.cos(visualRotation) * ring.radius * ring.flattening;
         context.beginPath();
         context.arc(markerX, markerY, selected ? 2.8 : 2.2, 0, Math.PI * 2);
         context.fillStyle = aligned ? "#c8f7d8" : "#f1d6a5";
@@ -1995,8 +2174,11 @@
     let bestMatch = null;
 
     rig.rings.forEach((ring, index) => {
-      const cosine = Math.cos(ring.rotation);
-      const sine = Math.sin(ring.rotation);
+      const visualRotation = typeof ring.visualRotation === "number"
+        ? ring.visualRotation
+        : ring.rotation;
+      const cosine = Math.cos(visualRotation);
+      const sine = Math.sin(visualRotation);
       const localX = dx * cosine + dy * sine;
       const localY = -dx * sine + dy * cosine;
       const normalizedRadius = Math.sqrt(
@@ -2027,6 +2209,7 @@
   function rotateAltitudeRing(rigIndex, ringIndex, amount) {
     const rig = astrolabeRigs[rigIndex];
     const ring = rig.rings[ringIndex];
+    const wasAligned = ring.alignment >= 0.985;
     const tuningDrain = Math.abs(amount) * getBatteryProfile().astrolabeDrainPerRadian;
     if (!consumeAstrolabeBattery(tuningDrain)) {
       return;
@@ -2037,6 +2220,9 @@
     }
     updateBearingSystem();
     updateRingFeedback(rig, ring, ringIndex);
+    if (!gameState.levelObjectives.complete) {
+      playSoundEffect(!wasAligned && ring.alignment >= 0.985 ? "alignment" : "ring-turn");
+    }
   }
 
   function drawAstralUnits() {
@@ -2116,6 +2302,21 @@
         );
         context.stroke();
       });
+      for (let spark = 0; spark < 4; spark += 1) {
+        const distance = 18 + spark * 9;
+        const sway = Math.sin(gameState.elapsedTime * 28 + spark * 1.7) * 3;
+        const sparkX = playerIndicator.x
+          - directionX * distance
+          - directionY * sway;
+        const sparkY = centerY
+          - directionY * distance
+          + directionX * sway;
+        context.globalAlpha = alpha * (0.72 - spark * 0.12);
+        context.fillStyle = "#e3ffea";
+        context.beginPath();
+        context.arc(sparkX, sparkY, 1.2 - spark * 0.12, 0, Math.PI * 2);
+        context.fill();
+      }
       context.restore();
     }
 
@@ -2269,12 +2470,18 @@
         if (!consumeAstrolabeBattery(tuningDrain)) {
           return;
         }
+        const wasAligned = ring.alignment >= 0.985;
         ring.rotation = nextRotation;
         if (drag.ringIndex === 0) {
           drag.rig.rotation = ring.rotation;
         }
         updateBearingSystem();
         updateRingFeedback(drag.rig, ring, drag.ringIndex);
+        if (Math.abs(rotationDelta) > 0.002 && !gameState.levelObjectives.complete) {
+          playSoundEffect(!wasAligned && ring.alignment >= 0.985
+            ? "alignment"
+            : "ring-turn");
+        }
       }
       return;
     }
@@ -2326,6 +2533,7 @@
       canvas.style.cursor = mode === "move" ? "move" : "grabbing";
       canvas.focus();
       canvas.setPointerCapture(event.pointerId);
+      playSoundEffect("interact");
       status.textContent = mode === "move"
         ? "Moving astrolabe rig."
         : `Adjusting ${astrolabe.rig.label} ring ${ringIndex + 1}.`;
@@ -2346,6 +2554,7 @@
     if (gameState.interactionRipples.length > 12) {
       gameState.interactionRipples.shift();
     }
+    playSoundEffect("water");
   });
 
   function finishRigDrag(event) {
@@ -2478,6 +2687,8 @@
   nextLevelButton.addEventListener("click", transitionToLevel2);
   levelOneButton.addEventListener("click", transitionToLevel1);
   restartButton.addEventListener("click", restartGame);
+  configureSoundControl();
+  soundButton.addEventListener("click", toggleSound);
 
   function gameLoop(timestamp) {
     if (!gameState.isRunning) {

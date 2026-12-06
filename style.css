@@ -461,6 +461,16 @@ h1 {
   background: #344f4b;
 }
 
+#sound-button {
+  border-color: #8d829c;
+  color: #eadcf6;
+}
+
+#sound-button[aria-pressed="false"] {
+  color: #c1bdc8;
+  background: #252a35;
+}
+
 #pace-button.is-active {
   border-color: #b8ecde;
   color: #d5ffe2;
