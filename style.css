@@ -43,10 +43,12 @@ h1 {
 
 .game-controls {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
   gap: 16px;
   margin: 14px auto 0;
+  max-width: 100%;
 }
 
 .movement-pad {
@@ -95,6 +97,10 @@ h1 {
   padding: 0 12px;
   color: #f2dfc6;
   background: #29394c;
+}
+
+#restart-button[hidden] {
+  display: none;
 }
 
 .interact-button span {

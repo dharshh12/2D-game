@@ -4,6 +4,7 @@
   const gameConfig = {
     width: 800,
     height: 600,
+    dawnDurationSeconds: 180,
     skyTop: "#17243d",
     skyHorizon: "#d89182",
     oceanDeep: "#173d59",
@@ -21,7 +22,10 @@
     selectedRigIndex: 0,
     selectedRingIndex: 0,
     playerKeys: new Set(),
-    nearbyStationIndex: -1
+    nearbyStationIndex: -1,
+    dawnRemaining: gameConfig.dawnDurationSeconds,
+    objectiveComplete: false,
+    timeExpired: false
   };
 
   const astrolabeRigs = [
@@ -56,6 +60,11 @@
       ]
     }
   ];
+  const initialRigStates = astrolabeRigs.map((rig) => ({
+    x: rig.x,
+    y: rig.y,
+    ringRotations: rig.rings.map((ring) => ring.rotation)
+  }));
 
   const targetStar = {
     id: "cove-guide",
@@ -137,6 +146,7 @@
 
   const canvas = document.getElementById("game-canvas");
   const status = document.getElementById("game-status");
+  const restartButton = document.getElementById("restart-button");
   const context = canvas.getContext("2d");
   const sceneCanvas = document.createElement("canvas");
   const sceneContext = sceneCanvas.getContext("2d");
@@ -163,7 +173,42 @@
       (ripple) => gameState.elapsedTime - ripple.startedAt < 1.2
     );
     updateBearingSystem();
-    updatePlayer(deltaTime);
+    updateDawnCountdown(deltaTime);
+    if (!isGameFinished()) {
+      updatePlayer(deltaTime);
+    }
+  }
+
+  function isGameFinished() {
+    return gameState.objectiveComplete || gameState.timeExpired;
+  }
+
+  function updateDawnCountdown(deltaTime) {
+    if (isGameFinished()) {
+      return;
+    }
+    if (bearingSystem.targetAcquired) {
+      gameState.objectiveComplete = true;
+      playerKeysClear();
+      gameState.draggingRig = null;
+      restartButton.hidden = false;
+      status.textContent = "The Cove Guide is triangulated before dawn.";
+      return;
+    }
+
+    gameState.dawnRemaining = Math.max(0, gameState.dawnRemaining - deltaTime);
+    if (gameState.dawnRemaining === 0) {
+      gameState.timeExpired = true;
+      playerKeysClear();
+      gameState.draggingRig = null;
+      canvas.style.cursor = "default";
+      restartButton.hidden = false;
+      status.textContent = "Dawn has arrived before the Cove Guide was found.";
+    }
+  }
+
+  function playerKeysClear() {
+    gameState.playerKeys.clear();
   }
 
   function approach(value, target, amount) {
@@ -279,6 +324,9 @@
   }
 
   function interactWithNearbyStation() {
+    if (isGameFinished()) {
+      return;
+    }
     if (gameState.nearbyStationIndex < 0) {
       status.textContent = "Move close to an astrolabe rig to interact.";
       return;
@@ -287,6 +335,40 @@
     gameState.selectedRigIndex = gameState.nearbyStationIndex;
     gameState.selectedRingIndex = 0;
     status.textContent = `Attuned to ${astrolabeRigs[gameState.selectedRigIndex].label} · select a ring and align it with the guide star.`;
+  }
+
+  function restartGame() {
+    initialRigStates.forEach((initialRig, rigIndex) => {
+      const rig = astrolabeRigs[rigIndex];
+      rig.x = initialRig.x;
+      rig.y = initialRig.y;
+      rig.rings.forEach((ring, ringIndex) => {
+        ring.rotation = initialRig.ringRotations[ringIndex];
+      });
+    });
+    playerIndicator.x = 402;
+    playerIndicator.y = 544;
+    playerIndicator.velocityX = 0;
+    playerIndicator.velocityY = 0;
+    playerIndicator.facingAngle = -Math.PI / 2;
+    gameState.elapsedTime = 0;
+    gameState.frameCount = 0;
+    gameState.lastFrameTime = 0;
+    gameState.hoveredTidepool = -1;
+    gameState.interactionRipples = [];
+    gameState.draggingRig = null;
+    gameState.selectedRigIndex = 0;
+    gameState.selectedRingIndex = 0;
+    gameState.nearbyStationIndex = -1;
+    gameState.dawnRemaining = gameConfig.dawnDurationSeconds;
+    gameState.objectiveComplete = false;
+    gameState.timeExpired = false;
+    playerKeysClear();
+    restartButton.hidden = true;
+    canvas.style.cursor = "default";
+    updateBearingSystem();
+    status.textContent = "Click the scene for keyboard controls · WASD or pad to move · E near a rig to interact.";
+    canvas.focus();
   }
 
   function drawSky() {
@@ -1109,6 +1191,64 @@
     }
   }
 
+  function drawDawnCountdown() {
+    const totalSeconds = Math.ceil(gameState.dawnRemaining);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    const warning = totalSeconds <= 30;
+
+    context.fillStyle = "rgba(20, 31, 49, 0.82)";
+    context.fillRect(648, 10, 140, 44);
+    context.textAlign = "center";
+    context.textBaseline = "alphabetic";
+    context.font = "600 8px system-ui, sans-serif";
+    context.fillStyle = warning ? "#ffb39e" : "#c5c6c6";
+    context.fillText(warning ? "DAWN APPROACHING" : "DAWN IN", 718, 23);
+    context.font = "600 14px system-ui, sans-serif";
+    context.fillStyle = warning ? "#ffb39e" : "#f4e7ce";
+    context.fillText(
+      `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`,
+      718,
+      40
+    );
+    context.fillStyle = "rgba(217, 226, 218, 0.2)";
+    context.fillRect(665, 46, 106, 3);
+    context.fillStyle = warning ? "#ff9d87" : "#e7c995";
+    context.fillRect(
+      665,
+      46,
+      106 * gameState.dawnRemaining / gameConfig.dawnDurationSeconds,
+      3
+    );
+  }
+
+  function drawGameOutcomeOverlay() {
+    if (!isGameFinished()) {
+      return;
+    }
+
+    context.fillStyle = "rgba(11, 18, 30, 0.72)";
+    context.fillRect(0, 0, gameConfig.width, gameConfig.height);
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillStyle = gameState.objectiveComplete ? "#d9ffe5" : "#ffd0b6";
+    context.font = "600 24px system-ui, sans-serif";
+    context.fillText(
+      gameState.objectiveComplete ? "COVE GUIDE FOUND" : "DAWN HAS ARRIVED",
+      gameConfig.width / 2,
+      276
+    );
+    context.fillStyle = "#e4d7bf";
+    context.font = "500 13px system-ui, sans-serif";
+    context.fillText(
+      gameState.objectiveComplete
+        ? "The stars aligned before first light."
+        : "The star bearing was not secured in time.",
+      gameConfig.width / 2,
+      306
+    );
+  }
+
   function drawEnvironment() {
     drawSky();
     drawDistantCoast();
@@ -1128,6 +1268,8 @@
     drawAstrolabeRigs();
     drawInteractiveObjects();
     drawPlayerIndicators();
+    drawDawnCountdown();
+    drawGameOutcomeOverlay();
   }
 
   function getCanvasPosition(event) {
@@ -1139,6 +1281,9 @@
   }
 
   canvas.addEventListener("pointermove", (event) => {
+    if (isGameFinished()) {
+      return;
+    }
     const position = getCanvasPosition(event);
     if (gameState.draggingRig) {
       const drag = gameState.draggingRig;
@@ -1193,6 +1338,9 @@
   });
 
   canvas.addEventListener("pointerdown", (event) => {
+    if (isGameFinished()) {
+      return;
+    }
     const position = getCanvasPosition(event);
     canvas.focus();
     const astrolabe = findAstrolabeAt(position.x, position.y);
@@ -1266,6 +1414,9 @@
   canvas.addEventListener("pointercancel", finishRigDrag);
 
   canvas.addEventListener("keydown", (event) => {
+    if (isGameFinished()) {
+      return;
+    }
     const key = event.key.toLowerCase();
     if (["w", "a", "s", "d"].includes(key)) {
       event.preventDefault();
@@ -1317,6 +1468,9 @@
     const key = button.dataset.move;
     const releaseMovement = () => gameState.playerKeys.delete(key);
     button.addEventListener("pointerdown", (event) => {
+      if (isGameFinished()) {
+        return;
+      }
       event.preventDefault();
       gameState.playerKeys.add(key);
       button.setPointerCapture(event.pointerId);
@@ -1325,6 +1479,9 @@
     button.addEventListener("pointercancel", releaseMovement);
     button.addEventListener("lostpointercapture", releaseMovement);
     button.addEventListener("keydown", (event) => {
+      if (isGameFinished()) {
+        return;
+      }
       if (event.key === " " || event.key === "Enter") {
         event.preventDefault();
         gameState.playerKeys.add(key);
@@ -1337,6 +1494,7 @@
     "click",
     interactWithNearbyStation
   );
+  restartButton.addEventListener("click", restartGame);
 
   function gameLoop(timestamp) {
     if (!gameState.isRunning) {
