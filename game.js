@@ -14,7 +14,9 @@
     isRunning: false,
     elapsedTime: 0,
     frameCount: 0,
-    lastFrameTime: 0
+    lastFrameTime: 0,
+    hoveredTidepool: -1,
+    interactionRipples: []
   };
 
   const astralUnits = [
@@ -22,9 +24,17 @@
     { x: 458, y: 382, phase: 2.1, color: "#f4d7a8" }
   ];
 
+  const tidepools = [
+    { x: 405, y: 478, radiusX: 150, radiusY: 76, shape: 0, phase: 0.15, base: true },
+    { x: 130, y: 404, radiusX: 43, radiusY: 18, shape: 1, phase: 0.7 },
+    { x: 214, y: 461, radiusX: 31, radiusY: 13, shape: 2, phase: 1.6 },
+    { x: 670, y: 401, radiusX: 44, radiusY: 19, shape: 2, phase: 2.1 },
+    { x: 586, y: 453, radiusX: 32, radiusY: 14, shape: 1, phase: 0.4 }
+  ];
+
   const interactiveObjects = [
-    { x: 246, y: 474, phase: 0.2 },
-    { x: 557, y: 466, phase: 1.7 }
+    { x: 214, y: 461, phase: 0.2 },
+    { x: 586, y: 453, phase: 1.7 }
   ];
 
   const playerIndicator = { x: 402, y: 544 };
@@ -60,6 +70,9 @@
   function update(deltaTime) {
     gameState.elapsedTime += deltaTime;
     gameState.frameCount += 1;
+    gameState.interactionRipples = gameState.interactionRipples.filter(
+      (ripple) => gameState.elapsedTime - ripple.startedAt < 1.2
+    );
   }
 
   function drawSky() {
@@ -185,35 +198,146 @@
     }
   }
 
-  function drawTidepool() {
-    const pool = context.createRadialGradient(390, 448, 8, 405, 478, 170);
-    pool.addColorStop(0, "#79a9a5");
-    pool.addColorStop(0.55, "#397782");
-    pool.addColorStop(1, "#244e65");
-    context.fillStyle = pool;
+  function traceTidepoolShape(shape) {
     context.beginPath();
-    context.moveTo(277, 440);
-    context.bezierCurveTo(300, 410, 354, 406, 393, 419);
-    context.bezierCurveTo(445, 399, 504, 422, 531, 455);
-    context.bezierCurveTo(565, 491, 518, 536, 477, 541);
-    context.bezierCurveTo(425, 552, 359, 548, 319, 525);
-    context.bezierCurveTo(282, 504, 253, 476, 277, 440);
+    if (shape === 1) {
+      context.moveTo(-1, -0.05);
+      context.bezierCurveTo(-0.88, -0.55, -0.38, -0.92, 0.06, -0.72);
+      context.bezierCurveTo(0.42, -0.82, 0.96, -0.5, 1, -0.08);
+      context.bezierCurveTo(1.02, 0.42, 0.44, 0.85, -0.05, 0.7);
+      context.bezierCurveTo(-0.52, 0.88, -1.02, 0.5, -1, -0.05);
+    } else if (shape === 2) {
+      context.moveTo(-1, 0.12);
+      context.bezierCurveTo(-0.96, -0.5, -0.54, -0.72, -0.12, -0.56);
+      context.bezierCurveTo(0.2, -0.88, 0.82, -0.56, 1, -0.08);
+      context.bezierCurveTo(0.9, 0.5, 0.42, 0.66, 0.06, 0.55);
+      context.bezierCurveTo(-0.42, 0.88, -0.98, 0.57, -1, 0.12);
+    } else {
+      context.moveTo(-1, -0.08);
+      context.bezierCurveTo(-0.82, -0.58, -0.42, -0.97, 0.02, -0.75);
+      context.bezierCurveTo(0.48, -1, 0.96, -0.62, 1, -0.15);
+      context.bezierCurveTo(1.1, 0.35, 0.55, 0.78, 0.1, 0.67);
+      context.bezierCurveTo(-0.38, 0.92, -0.94, 0.52, -1, -0.08);
+    }
     context.closePath();
-    context.fill();
-    context.strokeStyle = "rgba(180, 218, 199, 0.5)";
-    context.lineWidth = 2;
-    context.stroke();
+  }
 
-    context.beginPath();
-    context.ellipse(406, 465, 54, 11, -0.08, 0, Math.PI * 2);
-    context.strokeStyle = "rgba(221, 231, 207, 0.5)";
-    context.lineWidth = 2;
+  function drawTidepoolBase(pool) {
+    context.save();
+    context.translate(pool.x, pool.y);
+    context.rotate(pool.rotation || 0);
+    context.scale(pool.radiusX, pool.radiusY);
+    traceTidepoolShape(pool.shape);
+
+    const fill = context.createRadialGradient(-0.2, -0.38, 0.03, 0.05, 0.05, 1.45);
+    fill.addColorStop(0, pool.base ? "#84b8ac" : "#79aba5");
+    fill.addColorStop(0.52, pool.base ? "#43818a" : "#397985");
+    fill.addColorStop(1, "#244e65");
+    context.fillStyle = fill;
+    context.fill();
+    context.strokeStyle = pool.base
+      ? "rgba(180, 218, 199, 0.55)"
+      : "rgba(188, 220, 202, 0.72)";
+    context.lineWidth = pool.base ? 1.4 / pool.radiusY : 1.6 / pool.radiusY;
     context.stroke();
-    context.beginPath();
-    context.ellipse(470, 495, 23, 5, 0.1, 0, Math.PI * 2);
-    context.strokeStyle = "rgba(221, 231, 207, 0.34)";
-    context.lineWidth = 1.5;
-    context.stroke();
+    context.restore();
+  }
+
+  function drawTidepool() {
+    drawTidepoolBase(tidepools[0]);
+  }
+
+  function findTidepoolAt(x, y) {
+    for (let index = tidepools.length - 1; index >= 0; index -= 1) {
+      const pool = tidepools[index];
+      const dx = x - pool.x;
+      const dy = y - pool.y;
+      const rotation = pool.rotation || 0;
+      const localX = (dx * Math.cos(rotation) + dy * Math.sin(rotation)) / pool.radiusX;
+      const localY = (-dx * Math.sin(rotation) + dy * Math.cos(rotation)) / pool.radiusY;
+      if (localX * localX + localY * localY <= 1) {
+        return { index, localX, localY };
+      }
+    }
+    return null;
+  }
+
+  function drawTidepoolSurfaces() {
+    tidepools.forEach((pool, poolIndex) => {
+      if (!pool.base) {
+        drawTidepoolBase(pool);
+      }
+
+      context.save();
+      context.translate(pool.x, pool.y);
+      context.rotate(pool.rotation || 0);
+      context.scale(pool.radiusX, pool.radiusY);
+      traceTidepoolShape(pool.shape);
+      context.clip();
+
+      const shimmer = 0.5 + Math.sin(gameState.elapsedTime * 1.1 + pool.phase) * 0.16;
+      const reflection = context.createLinearGradient(-1, -0.3, 1, 0.45);
+      reflection.addColorStop(0, "rgba(232, 241, 211, 0)");
+      reflection.addColorStop(0.5, `rgba(232, 241, 211, ${shimmer * 0.3})`);
+      reflection.addColorStop(1, "rgba(232, 241, 211, 0)");
+      context.fillStyle = reflection;
+      context.fillRect(-1, -1, 2, 2);
+
+      for (let line = 0; line < 2; line += 1) {
+        const y = -0.22 + line * 0.34
+          + Math.sin(gameState.elapsedTime * 0.8 + pool.phase + line) * 0.035;
+        context.beginPath();
+        context.moveTo(-0.56 + line * 0.12, y);
+        context.quadraticCurveTo(-0.05, y - 0.09, 0.55 - line * 0.1, y + 0.01);
+        context.strokeStyle = `rgba(225, 238, 210, ${0.38 - line * 0.1})`;
+        context.lineWidth = 0.014;
+        context.stroke();
+      }
+
+      const rippleProgress = ((gameState.elapsedTime + pool.phase) % 3.2) / 3.2;
+      const rippleX = Math.sin(gameState.elapsedTime * 0.55 + pool.phase) * 0.18;
+      context.beginPath();
+      context.ellipse(
+        rippleX,
+        0.08,
+        0.12 + rippleProgress * 0.62,
+        0.12 + rippleProgress * 0.58,
+        0,
+        0,
+        Math.PI * 2
+      );
+      context.strokeStyle = `rgba(221, 239, 216, ${(1 - rippleProgress) * 0.38})`;
+      context.lineWidth = 0.012;
+      context.stroke();
+
+      if (gameState.hoveredTidepool === poolIndex) {
+        traceTidepoolShape(pool.shape);
+        context.strokeStyle = "rgba(224, 246, 220, 0.72)";
+        context.lineWidth = 0.022;
+        context.stroke();
+      }
+
+      gameState.interactionRipples.forEach((ripple) => {
+        if (ripple.poolIndex !== poolIndex) {
+          return;
+        }
+        const progress = (gameState.elapsedTime - ripple.startedAt) / 1.2;
+        context.beginPath();
+        context.ellipse(
+          ripple.x,
+          ripple.y,
+          0.06 + progress * 0.78,
+          0.06 + progress * 0.7,
+          0,
+          0,
+          Math.PI * 2
+        );
+        context.strokeStyle = `rgba(238, 247, 224, ${(1 - progress) * 0.8})`;
+        context.lineWidth = 0.025;
+        context.stroke();
+      });
+      context.restore();
+    });
   }
 
   function drawShoreRocks() {
@@ -380,9 +504,48 @@
     drawWaterMotion();
     drawAstralUnits();
     context.drawImage(foregroundCanvas, 0, 0);
+    drawTidepoolSurfaces();
     drawInteractiveObjects();
     drawPlayerIndicators();
   }
+
+  function getCanvasPosition(event) {
+    const bounds = canvas.getBoundingClientRect();
+    return {
+      x: (event.clientX - bounds.left) * gameConfig.width / bounds.width,
+      y: (event.clientY - bounds.top) * gameConfig.height / bounds.height
+    };
+  }
+
+  canvas.addEventListener("pointermove", (event) => {
+    const position = getCanvasPosition(event);
+    const pool = findTidepoolAt(position.x, position.y);
+    gameState.hoveredTidepool = pool ? pool.index : -1;
+    canvas.style.cursor = pool ? "pointer" : "default";
+  });
+
+  canvas.addEventListener("pointerleave", () => {
+    gameState.hoveredTidepool = -1;
+    canvas.style.cursor = "default";
+  });
+
+  canvas.addEventListener("pointerdown", (event) => {
+    const position = getCanvasPosition(event);
+    const pool = findTidepoolAt(position.x, position.y);
+    if (!pool) {
+      return;
+    }
+
+    gameState.interactionRipples.push({
+      poolIndex: pool.index,
+      x: pool.localX,
+      y: pool.localY,
+      startedAt: gameState.elapsedTime
+    });
+    if (gameState.interactionRipples.length > 12) {
+      gameState.interactionRipples.shift();
+    }
+  });
 
   function gameLoop(timestamp) {
     if (!gameState.isRunning) {
