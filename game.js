@@ -182,26 +182,66 @@
     isTarget: true
   };
   const levelTwoRigs = [
-    { id: "northwest", label: "NORTHWEST RIG", x: 126, y: 366, rotation: 0.8, targetAngle: 0, alignment: 0, radius: 34, rings: [
-      { radius: 34, flattening: 0.5, rotationOffset: 0, rotation: 0.8, alignment: 0 },
-      { radius: 27, flattening: 0.78, rotationOffset: 0.72, rotation: 1.52, alignment: 0 },
-      { radius: 19, flattening: 0.62, rotationOffset: -0.88, rotation: -0.08, alignment: 0 }
-    ] },
-    { id: "northeast", label: "NORTHEAST RIG", x: 674, y: 366, rotation: -1.5, targetAngle: 0, alignment: 0, radius: 34, rings: [
-      { radius: 34, flattening: 0.5, rotationOffset: 0, rotation: -1.5, alignment: 0 },
-      { radius: 27, flattening: 0.78, rotationOffset: 0.72, rotation: -0.78, alignment: 0 },
-      { radius: 19, flattening: 0.62, rotationOffset: -0.88, rotation: -2.38, alignment: 0 }
-    ] },
-    { id: "southwest", label: "SOUTHWEST RIG", x: 244, y: 505, rotation: 1.2, targetAngle: 0, alignment: 0, radius: 34, rings: [
-      { radius: 34, flattening: 0.5, rotationOffset: 0, rotation: 1.2, alignment: 0 },
-      { radius: 27, flattening: 0.78, rotationOffset: 0.72, rotation: 1.92, alignment: 0 },
-      { radius: 19, flattening: 0.62, rotationOffset: -0.88, rotation: 0.32, alignment: 0 }
-    ] },
-    { id: "southeast", label: "SOUTHEAST RIG", x: 556, y: 505, rotation: -2, targetAngle: 0, alignment: 0, radius: 34, rings: [
-      { radius: 34, flattening: 0.5, rotationOffset: 0, rotation: -2, alignment: 0 },
-      { radius: 27, flattening: 0.78, rotationOffset: 0.72, rotation: -1.28, alignment: 0 },
-      { radius: 19, flattening: 0.62, rotationOffset: -0.88, rotation: -2.88, alignment: 0 }
-    ] }
+    {
+      id: "northwest",
+      label: "NORTHWEST RIG",
+      x: 126,
+      y: 366,
+      rotation: 0.8,
+      targetAngle: 0,
+      alignment: 0,
+      radius: 34,
+      rings: [
+        { radius: 34, flattening: 0.5, rotationOffset: 0, rotation: 0.8, alignment: 0 },
+        { radius: 27, flattening: 0.78, rotationOffset: 0.72, rotation: 1.52, alignment: 0 },
+        { radius: 19, flattening: 0.62, rotationOffset: -0.88, rotation: -0.08, alignment: 0 }
+      ]
+    },
+    {
+      id: "northeast",
+      label: "NORTHEAST RIG",
+      x: 674,
+      y: 366,
+      rotation: -1.5,
+      targetAngle: 0,
+      alignment: 0,
+      radius: 34,
+      rings: [
+        { radius: 34, flattening: 0.5, rotationOffset: 0, rotation: -1.5, alignment: 0 },
+        { radius: 27, flattening: 0.78, rotationOffset: 0.72, rotation: -0.78, alignment: 0 },
+        { radius: 19, flattening: 0.62, rotationOffset: -0.88, rotation: -2.38, alignment: 0 }
+      ]
+    },
+    {
+      id: "southwest",
+      label: "SOUTHWEST RIG",
+      x: 244,
+      y: 505,
+      rotation: 1.2,
+      targetAngle: 0,
+      alignment: 0,
+      radius: 34,
+      rings: [
+        { radius: 34, flattening: 0.5, rotationOffset: 0, rotation: 1.2, alignment: 0 },
+        { radius: 27, flattening: 0.78, rotationOffset: 0.72, rotation: 1.92, alignment: 0 },
+        { radius: 19, flattening: 0.62, rotationOffset: -0.88, rotation: 0.32, alignment: 0 }
+      ]
+    },
+    {
+      id: "southeast",
+      label: "SOUTHEAST RIG",
+      x: 556,
+      y: 505,
+      rotation: -1.7,
+      targetAngle: 0,
+      alignment: 0,
+      radius: 34,
+      rings: [
+        { radius: 34, flattening: 0.5, rotationOffset: 0, rotation: -1.7, alignment: 0 },
+        { radius: 27, flattening: 0.78, rotationOffset: 0.72, rotation: -0.98, alignment: 0 },
+        { radius: 19, flattening: 0.62, rotationOffset: -0.88, rotation: -2.58, alignment: 0 }
+      ]
+    }
   ];
   const levelTwoData = {
     astrolabeRigs: levelTwoRigs,
@@ -269,16 +309,16 @@
     }));
 
   const backgroundStars = Array.from({ length: 64 }, (_, index) => ({
-      id: `star-${index + 1}`,
-      x: (index * 173 + 47) % gameConfig.width,
-      y: 18 + ((index * 79) % 178),
-      radius: 0.55 + ((index * 19) % 16) / 10,
-      brightness: 0.28 + ((index * 37) % 64) / 100,
-      twinkle: 0.04 + ((index * 11) % 12) / 100,
-      phase: index * 0.83,
-      color: index % 9 === 0 ? "#dce8ff" : index % 7 === 0 ? "#ffd9bd" : "#fff2d6",
-      isTarget: false
-    }));
+    id: `star-${index + 1}`,
+    x: (index * 173 + 47) % gameConfig.width,
+    y: 18 + ((index * 79) % 178),
+    radius: 0.55 + ((index * 19) % 16) / 10,
+    brightness: 0.28 + ((index * 37) % 64) / 100,
+    twinkle: 0.04 + ((index * 11) % 12) / 100,
+    phase: index * 0.83,
+    color: index % 9 === 0 ? "#dce8ff" : index % 7 === 0 ? "#ffd9bd" : "#fff2d6",
+    isTarget: false
+  }));
   let stars = [...backgroundStars, targetStar];
 
   const canvas = document.getElementById("game-canvas");
@@ -288,6 +328,8 @@
   const levelOneButton = document.getElementById("level-one-button");
   const levelLabel = document.getElementById("level-label");
   const levelObjective = document.getElementById("level-objective");
+  const levelIntro = document.getElementById("level-intro");
+  const objectiveHudSection = document.getElementById("objective-hud");
   const objectiveHeading = document.getElementById("objective-heading");
   const bearingObjectiveName = document.getElementById("bearing-objective-name");
   const objectiveHud = {
@@ -384,9 +426,11 @@
       gameState.draggingRig = null;
       canvas.style.cursor = "default";
       restartButton.hidden = false;
-      restartButton.textContent = "Restart";
+      restartButton.textContent = gameState.currentLevel === 2
+        ? "Restart Level 2"
+        : "Restart";
       nextLevelButton.hidden = true;
-      status.textContent = "Dawn has arrived before the Cove Guide was found.";
+      status.textContent = `Dawn has arrived before the ${targetStar.name} was found.`;
     }
   }
 
@@ -709,7 +753,49 @@
     status.textContent = `Attuned to ${astrolabeRigs[gameState.selectedRigIndex].label} · select a ring and align it with the guide star.`;
   }
 
-  function restartGame() {
+  function activateLevel(level) {
+    const data = level === 2 ? levelTwoData : levelOneData;
+    gameState.currentLevel = level;
+    astrolabeRigs = data.astrolabeRigs;
+    initialRigStates = data.initialRigStates;
+    targetStar = data.targetStar;
+    bearingSystem.targetStar = targetStar;
+    astralUnits = data.astralUnits;
+    tidepools = data.tidepools;
+    moonTideEddies = data.moonTideEddies;
+    interactiveObjects = data.interactiveObjects;
+    levelConfig.moonTideEddiesEnabled = data.moonTideEddiesEnabled;
+    stars = [...backgroundStars, targetStar];
+    poolObstacles = tidepools
+      .filter((pool) => !pool.base)
+      .map((pool, index) => ({
+        pool,
+        active: true,
+        clearsAt: pool.clearsAt === undefined ? 0.62 + index * 0.1 : pool.clearsAt
+      }));
+
+    const isLevelTwo = level === 2;
+    levelLabel.textContent = isLevelTwo
+      ? "LEVEL 2 · EDDY REACH"
+      : "LEVEL 1 · SHELTERED COVE";
+    levelObjective.textContent = isLevelTwo
+      ? "Navigate four astrolabe stations around shifting tidepools, align all twelve altitude rings, and triangulate the Tidal Lantern. Eddies are active and several deep pools remain blocked, so plan a route between nodes."
+      : "Visit both astrolabe nodes, align their altitude rings, and triangulate the Cove Guide before dawn. Move with WASD or the pad; use E to attune, 1–3 to select a ring, and the arrow keys to align. Moon-tide eddies are dormant in this tutorial.";
+    objectiveHeading.textContent = `LEVEL ${level} OBJECTIVES`;
+    levelIntro.setAttribute("aria-label", `Level ${level} objective`);
+    objectiveHudSection.setAttribute("aria-label", `Level ${level} objectives`);
+    bearingObjectiveName.textContent = `Triangulate the ${targetStar.name}`;
+    canvas.setAttribute(
+      "aria-label",
+      isLevelTwo
+        ? "Level 2: an expanded moonlit tidepool cove with four astrolabe stations, twelve altitude rings, active moon-tide eddies, and blocked deep pools. Navigate the shoreline, align all rings, and triangulate the Tidal Lantern before dawn. The Travel battery drains during movement and dashes; the Tuning battery drains when rotating rings. Move with W A S D or the on-screen pad, dash with Shift, and interact near stations with E. Use keys 1 to 3 and the left and right arrows to rotate rings; use up and down arrows to select a station."
+        : "Level 1: a sheltered cove with two astrolabe nodes and a marked Cove Guide target star. Visit both nodes, align their altitude rings, and triangulate the star within three minutes before dawn. Moon-tide eddies are dormant for this tutorial. The moon tide recedes during the countdown, shrinking small tidepools and exposing more shoreline for navigation. Deep pools with amber rims block movement; shallow pools with mint rims are accessible. The Travel battery drains during movement and dashes; the Tuning battery drains when rotating rings. Both recharge while idle. Focus the scene, then use W A S D to move, or use the on-screen pad. Press Shift or the Dash button to dash, consuming 12 Travel battery. Move near an astrolabe rig and press E or Interact to attune. Use keys 1 to 3 and the left and right arrows to rotate its rings; use up and down arrows to select a rig."
+    );
+    nextLevelButton.hidden = true;
+    levelOneButton.hidden = !isLevelTwo;
+  }
+
+  function resetGameRun() {
     initialRigStates.forEach((initialRig, rigIndex) => {
       const rig = astrolabeRigs[rigIndex];
       rig.x = initialRig.x;
@@ -750,7 +836,6 @@
     gameState.levelObjectives.ringsAligned = false;
     gameState.levelObjectives.starTriangulated = false;
     gameState.levelObjectives.complete = false;
-    gameState.levelObjectives.level2Unlocked = false;
     gameState.batteries.travel = batteryConfig.capacity;
     gameState.batteries.astrolabe = batteryConfig.capacity;
     gameState.batteryLastUsed.travel = 0;
@@ -758,25 +843,43 @@
     gameState.batteryWarnings.astrolabe = false;
     playerKeysClear();
     restartButton.hidden = true;
-    restartButton.textContent = "Restart";
+    restartButton.textContent = gameState.currentLevel === 2
+      ? "Restart Level 2"
+      : "Restart";
     nextLevelButton.hidden = true;
-    levelOneContent.hidden = false;
-    level2Preview.hidden = true;
+    levelOneButton.hidden = gameState.currentLevel === 1;
     canvas.style.cursor = "default";
     updateBearingSystem();
     updateBatteryHud();
-    status.textContent = "WASD/pad moves · Shift or Dash spends 12 Travel · ring turns use Tuning · rest to recharge.";
+    status.textContent = gameState.currentLevel === 2
+      ? "Four stations · twelve rings · active eddies. Find a clear shoreline route and conserve battery."
+      : "WASD/pad moves · Shift or Dash spends 12 Travel · ring turns use Tuning · rest to recharge.";
     canvas.focus();
   }
 
+  function restartGame() {
+    gameState.levelObjectives.level2Unlocked = gameState.currentLevel === 2;
+    resetGameRun();
+  }
+
   function transitionToLevel2() {
-    if (!gameState.levelObjectives.level2Unlocked) {
+    if (!gameState.levelObjectives.level2Unlocked || gameState.currentLevel !== 1) {
       return;
     }
 
-    levelOneContent.hidden = true;
-    level2Preview.hidden = false;
-    replayLevelOneButton.focus();
+    activateLevel(2);
+    gameState.levelObjectives.level2Unlocked = true;
+    resetGameRun();
+  }
+
+  function transitionToLevel1() {
+    if (gameState.currentLevel !== 2) {
+      return;
+    }
+
+    activateLevel(1);
+    gameState.levelObjectives.level2Unlocked = false;
+    resetGameRun();
   }
 
   function drawSky() {
@@ -1040,10 +1143,6 @@
     context.restore();
   }
 
-  function drawTidepool() {
-    drawTidepoolBase(tidepools[0]);
-  }
-
   function findTidepoolAt(x, y) {
     for (let index = tidepools.length - 1; index >= 0; index -= 1) {
       const pool = tidepools[index];
@@ -1298,7 +1397,6 @@
       return null;
     }
 
-    const centerX = (firstRig.x + secondRig.x) / 2;
     const centerY = rigs.reduce((total, rig) => total + rig.y, 0) / rigs.length;
     const averageX = rigs.reduce((total, rig) => total + rig.x, 0) / rigs.length;
     const targetError = Math.max(
@@ -1334,8 +1432,10 @@
       0
     ) / rings.length;
 
-    const baselineCenterX = (astrolabeRigs[0].x + astrolabeRigs[1].x) / 2;
-    const baselineCenterY = (astrolabeRigs[0].y + astrolabeRigs[1].y) / 2;
+    const baselineCenterX = astrolabeRigs.reduce((total, rig) => total + rig.x, 0)
+      / astrolabeRigs.length;
+    const baselineCenterY = astrolabeRigs.reduce((total, rig) => total + rig.y, 0)
+      / astrolabeRigs.length;
     const targetDistance = Math.max(1, Math.hypot(
       bearingSystem.targetStar.x - baselineCenterX,
       bearingSystem.targetStar.y - baselineCenterY
@@ -1367,9 +1467,9 @@
     const objectives = gameState.levelObjectives;
     const ringCount = astrolabeRigs.reduce((total, rig) => total + rig.rings.length, 0);
     const bearingDetail = objectives.starTriangulated
-      ? "Cove Guide locked within 12 px"
+      ? `${targetStar.name} locked within 12 px`
       : bearingSystem.intersection
-        ? `${Math.round(bearingSystem.targetError)} px from the Cove Guide · 12 px needed`
+        ? `${Math.round(bearingSystem.targetError)} px from ${targetStar.name} · 12 px needed`
         : "Waiting for both forward bearings";
     updateObjectiveRow(
       objectiveHud.rings,
@@ -1486,7 +1586,9 @@
     context.textBaseline = "alphabetic";
     context.fillStyle = bearingSystem.targetAcquired ? "#d9ffe5" : "#e4d7bf";
     context.fillText(
-      bearingSystem.targetAcquired ? "COVE GUIDE ACQUIRED" : `TRIANGULATION ${bearingSystem.progress}%`,
+      bearingSystem.targetAcquired
+        ? `${target.name.toUpperCase()} ACQUIRED`
+        : `TRIANGULATION ${bearingSystem.progress}%`,
       gameConfig.width / 2,
       25
     );
@@ -1659,7 +1761,7 @@
       ? `${rig.label} ring ${ringIndex + 1} aligned`
       : `${rig.label} ring ${ringIndex + 1}: ${Math.round(ring.alignment * 100)}% aligned`;
     status.textContent = bearingSystem.targetAcquired
-      ? `Cove Guide acquired · ${bearing}.`
+      ? `${targetStar.name} acquired · ${bearing}.`
       : `${ringFeedback} · triangulation ${bearingSystem.progress}% · ${bearing}.`;
   }
 
@@ -1855,7 +1957,9 @@
     context.fillStyle = gameState.objectiveComplete ? "#d9ffe5" : "#ffd0b6";
     context.font = "600 24px system-ui, sans-serif";
     context.fillText(
-      gameState.objectiveComplete ? "LEVEL 1 COMPLETE" : "DAWN HAS ARRIVED",
+      gameState.objectiveComplete
+        ? `LEVEL ${gameState.currentLevel} COMPLETE`
+        : "DAWN HAS ARRIVED",
       gameConfig.width / 2,
       276
     );
@@ -1863,7 +1967,9 @@
     context.font = "500 13px system-ui, sans-serif";
     context.fillText(
       gameState.objectiveComplete
-        ? "Both objectives complete · Level 2 unlocked."
+        ? gameState.currentLevel === 1
+          ? "Both objectives complete · Level 2 unlocked."
+          : "All four stations aligned · the Tidal Lantern is secured."
         : "The star bearing was not secured in time.",
       gameConfig.width / 2,
       306
@@ -1874,7 +1980,6 @@
     drawSky();
     drawDistantCoast();
     drawOcean();
-    drawTidepool();
   }
 
   function render() {
@@ -2032,7 +2137,7 @@
       status.textContent = "The astrolabe must remain clear of the player.";
     } else {
       status.textContent = bearingSystem.locked
-        ? `Cove Guide acquired · ${String(Math.round(bearingSystem.bearingDegrees) % 360).padStart(3, "0")}° bearing.`
+        ? `${targetStar.name} acquired · ${String(Math.round(bearingSystem.bearingDegrees) % 360).padStart(3, "0")}° bearing.`
         : `Rig moved · triangulation ${bearingSystem.progress}%. Align its altitude rings with the guide star.`;
     }
     if (canvas.hasPointerCapture(event.pointerId)) {
@@ -2134,7 +2239,7 @@
   );
   document.getElementById("dash-button").addEventListener("click", startPlayerDash);
   nextLevelButton.addEventListener("click", transitionToLevel2);
-  replayLevelOneButton.addEventListener("click", restartGame);
+  levelOneButton.addEventListener("click", transitionToLevel1);
   restartButton.addEventListener("click", restartGame);
 
   function gameLoop(timestamp) {
