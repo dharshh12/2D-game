@@ -55,8 +55,21 @@
     }
   ];
 
+  const targetStar = {
+    id: "cove-guide",
+    name: "Cove Guide",
+    x: 400,
+    y: 150,
+    radius: 2.8,
+    brightness: 1,
+    twinkle: 0.08,
+    phase: 0,
+    color: "#fff2cf",
+    isTarget: true
+  };
+
   const bearingSystem = {
-    targetStar: { x: 400, y: 150 },
+    targetStar,
     intersection: null,
     bearingDegrees: null,
     targetError: null,
@@ -83,12 +96,20 @@
 
   const playerIndicator = { x: 402, y: 544 };
 
-  const stars = Array.from({ length: 48 }, (_, index) => ({
-    x: (index * 173 + 47) % gameConfig.width,
-    y: 18 + ((index * 79) % 178),
-    radius: 0.7 + ((index * 13) % 10) / 10,
-    phase: index * 0.83
-  }));
+  const stars = [
+    ...Array.from({ length: 64 }, (_, index) => ({
+      id: `star-${index + 1}`,
+      x: (index * 173 + 47) % gameConfig.width,
+      y: 18 + ((index * 79) % 178),
+      radius: 0.55 + ((index * 19) % 16) / 10,
+      brightness: 0.28 + ((index * 37) % 64) / 100,
+      twinkle: 0.04 + ((index * 11) % 12) / 100,
+      phase: index * 0.83,
+      color: index % 9 === 0 ? "#dce8ff" : index % 7 === 0 ? "#ffd9bd" : "#fff2d6",
+      isTarget: false
+    })),
+    targetStar
+  ];
 
   const canvas = document.getElementById("game-canvas");
   const status = document.getElementById("game-status");
@@ -202,12 +223,31 @@
 
   function drawStars() {
     stars.forEach((star) => {
-      const shimmer = 0.38 + Math.sin(gameState.elapsedTime * 1.4 + star.phase) * 0.3;
-      context.globalAlpha = shimmer;
-      context.fillStyle = "#fff2d6";
+      if (star.isTarget) {
+        return;
+      }
+
+      const shimmer = star.brightness
+        + Math.sin(gameState.elapsedTime * 1.4 + star.phase) * star.twinkle;
+      context.globalAlpha = Math.max(0.16, Math.min(1, shimmer));
+      context.fillStyle = star.color;
+      context.shadowColor = star.color;
+      context.shadowBlur = star.radius > 1.7 ? 3 : 0;
       context.beginPath();
       context.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
       context.fill();
+
+      if (star.radius > 1.7) {
+        context.beginPath();
+        context.moveTo(star.x - star.radius * 1.8, star.y);
+        context.lineTo(star.x + star.radius * 1.8, star.y);
+        context.moveTo(star.x, star.y - star.radius * 1.8);
+        context.lineTo(star.x, star.y + star.radius * 1.8);
+        context.strokeStyle = star.color;
+        context.lineWidth = 0.6;
+        context.stroke();
+      }
+      context.shadowBlur = 0;
     });
     context.globalAlpha = 1;
   }
@@ -558,14 +598,17 @@
     context.setLineDash([]);
 
     const target = bearingSystem.targetStar;
+    const targetColor = bearingSystem.locked ? "#d9ffe5" : target.color;
+    const targetPulse = 0.82 + Math.sin(gameState.elapsedTime * 2.6) * 0.12;
     const targetGlow = context.createRadialGradient(target.x, target.y, 1, target.x, target.y, 20);
-    targetGlow.addColorStop(0, "rgba(255, 242, 203, 0.65)");
+    targetGlow.addColorStop(0, `rgba(255, 242, 203, ${targetPulse * 0.75})`);
     targetGlow.addColorStop(1, "rgba(255, 242, 203, 0)");
     context.fillStyle = targetGlow;
     context.beginPath();
     context.arc(target.x, target.y, 20, 0, Math.PI * 2);
     context.fill();
-    context.fillStyle = "#fff2cf";
+    context.globalAlpha = targetPulse;
+    context.fillStyle = targetColor;
     context.beginPath();
     context.moveTo(target.x, target.y - 5);
     context.lineTo(target.x + 2, target.y - 2);
@@ -577,6 +620,19 @@
     context.lineTo(target.x - 2, target.y - 2);
     context.closePath();
     context.fill();
+    context.globalAlpha = 1;
+    context.beginPath();
+    context.arc(target.x, target.y, 9, 0, Math.PI * 2);
+    context.strokeStyle = bearingSystem.locked
+      ? "rgba(210, 255, 224, 0.9)"
+      : "rgba(255, 238, 198, 0.72)";
+    context.lineWidth = 1;
+    context.stroke();
+    context.font = "600 10px system-ui, sans-serif";
+    context.textAlign = "left";
+    context.textBaseline = "middle";
+    context.fillStyle = "#f4e7ce";
+    context.fillText(target.name.toUpperCase(), target.x + 13, target.y - 10);
 
     if (intersection
       && intersection.x >= 0
