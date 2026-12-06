@@ -16,8 +16,42 @@
     frameCount: 0,
     lastFrameTime: 0,
     hoveredTidepool: -1,
-    interactionRipples: []
+    interactionRipples: [],
+    draggingRig: null
   };
+
+  const astrolabeRigs = [
+    {
+      id: "west",
+      label: "WEST RIG",
+      x: 150,
+      y: 354,
+      rotation: -0.5,
+      targetAngle: -1.8,
+      alignment: 0,
+      radius: 34,
+      rings: [
+        { radius: 34, flattening: 0.5, rotationOffset: 0 },
+        { radius: 27, flattening: 0.78, rotationOffset: 0.72 },
+        { radius: 19, flattening: 0.62, rotationOffset: -0.88 }
+      ]
+    },
+    {
+      id: "east",
+      label: "EAST RIG",
+      x: 650,
+      y: 354,
+      rotation: 0.38,
+      targetAngle: -1.2,
+      alignment: 0,
+      radius: 34,
+      rings: [
+        { radius: 34, flattening: 0.5, rotationOffset: 0 },
+        { radius: 27, flattening: 0.78, rotationOffset: 0.82 },
+        { radius: 19, flattening: 0.62, rotationOffset: -0.7 }
+      ]
+    }
+  ];
 
   const astralUnits = [
     { x: 350, y: 371, phase: 0.4, color: "#b8ecde" },
@@ -416,6 +450,120 @@
     });
   }
 
+  function normalizeAngle(angle) {
+    return Math.atan2(Math.sin(angle), Math.cos(angle));
+  }
+
+  function updateRigAlignment(rig) {
+    const difference = Math.abs(normalizeAngle(rig.rotation - rig.targetAngle));
+    rig.alignment = 1 - difference / Math.PI;
+  }
+
+  function drawAstrolabeRigs() {
+    astrolabeRigs.forEach((rig) => {
+      updateRigAlignment(rig);
+      context.save();
+      context.translate(rig.x, rig.y);
+
+      rig.rings.forEach((ring, index) => {
+        context.save();
+        context.rotate(rig.rotation + ring.rotationOffset);
+        context.beginPath();
+        context.ellipse(0, 0, ring.radius, ring.radius * ring.flattening, 0, 0, Math.PI * 2);
+        context.strokeStyle = index === 0
+          ? "rgba(228, 198, 148, 0.9)"
+          : "rgba(196, 205, 194, 0.72)";
+        context.lineWidth = index === 0 ? 1.8 : 1.2;
+        context.stroke();
+        context.restore();
+      });
+
+      context.save();
+      context.rotate(rig.rotation);
+      context.strokeStyle = "rgba(240, 218, 176, 0.7)";
+      context.lineWidth = 1;
+      for (let tick = 0; tick < 16; tick += 1) {
+        const angle = (tick / 16) * Math.PI * 2;
+        const outerX = Math.cos(angle) * rig.radius;
+        const outerY = Math.sin(angle) * rig.radius * 0.5;
+        const innerX = Math.cos(angle) * (rig.radius - (tick % 4 === 0 ? 5 : 2.5));
+        const innerY = Math.sin(angle) * (rig.radius * 0.5 - (tick % 4 === 0 ? 3.5 : 1.5));
+        context.beginPath();
+        context.moveTo(innerX, innerY);
+        context.lineTo(outerX, outerY);
+        context.stroke();
+      }
+      context.restore();
+
+      context.beginPath();
+      context.arc(0, 0, rig.radius + 6, -Math.PI / 2, -Math.PI / 2 + rig.alignment * Math.PI * 2);
+      context.strokeStyle = "rgba(155, 221, 193, 0.7)";
+      context.lineWidth = 2;
+      context.stroke();
+
+      context.beginPath();
+      context.moveTo(0, 0);
+      context.lineTo(
+        Math.cos(rig.targetAngle) * (rig.radius + 3),
+        Math.sin(rig.targetAngle) * (rig.radius + 3)
+      );
+      context.setLineDash([2, 3]);
+      context.strokeStyle = "rgba(255, 227, 178, 0.72)";
+      context.lineWidth = 1;
+      context.stroke();
+      context.setLineDash([]);
+
+      context.beginPath();
+      context.moveTo(0, 0);
+      context.lineTo(Math.cos(rig.rotation) * (rig.radius - 6), Math.sin(rig.rotation) * (rig.radius - 6));
+      context.strokeStyle = rig.alignment > 0.92 ? "#c8f1d8" : "#f1d6a5";
+      context.lineWidth = 2;
+      context.stroke();
+
+      const starX = Math.cos(rig.targetAngle) * (rig.radius + 8);
+      const starY = Math.sin(rig.targetAngle) * (rig.radius + 8);
+      context.save();
+      context.translate(starX, starY);
+      context.rotate(Math.PI / 4);
+      context.shadowColor = rig.alignment > 0.92 ? "#b9f4d0" : "#f4d6a6";
+      context.shadowBlur = rig.alignment > 0.92 ? 12 : 5;
+      context.fillStyle = rig.alignment > 0.92 ? "#d9ffe5" : "#f4d6a6";
+      context.fillRect(-3, -3, 6, 6);
+      context.restore();
+      context.shadowBlur = 0;
+
+      context.beginPath();
+      context.arc(0, 0, 5, 0, Math.PI * 2);
+      context.fillStyle = "#344252";
+      context.fill();
+      context.strokeStyle = "#e2c99e";
+      context.lineWidth = 1.4;
+      context.stroke();
+
+      const label = `${rig.label} · ${Math.round(rig.alignment * 100)}%`;
+      context.font = "600 10px system-ui, sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "bottom";
+      const labelWidth = context.measureText(label).width + 8;
+      context.fillStyle = "rgba(25, 35, 54, 0.82)";
+      context.fillRect(-labelWidth / 2, -rig.radius - 19, labelWidth, 14);
+      context.fillStyle = "#f4dfbb";
+      context.fillText(label, 0, -rig.radius - 7);
+      context.restore();
+    });
+  }
+
+  function findAstrolabeAt(x, y) {
+    for (let index = astrolabeRigs.length - 1; index >= 0; index -= 1) {
+      const rig = astrolabeRigs[index];
+      const distance = Math.hypot(x - rig.x, y - rig.y);
+      if (distance <= rig.radius + 9) {
+        return { rig, distance };
+      }
+    }
+    return null;
+  }
+
   function drawAstralUnits() {
     astralUnits.forEach((unit) => {
       const y = unit.y + Math.sin(gameState.elapsedTime * 1.5 + unit.phase) * 3;
@@ -505,6 +653,7 @@
     drawAstralUnits();
     context.drawImage(foregroundCanvas, 0, 0);
     drawTidepoolSurfaces();
+    drawAstrolabeRigs();
     drawInteractiveObjects();
     drawPlayerIndicators();
   }
@@ -519,18 +668,62 @@
 
   canvas.addEventListener("pointermove", (event) => {
     const position = getCanvasPosition(event);
+    if (gameState.draggingRig) {
+      const drag = gameState.draggingRig;
+      if (drag.mode === "move") {
+        drag.rig.x = Math.max(48, Math.min(gameConfig.width - 48, position.x + drag.offsetX));
+        drag.rig.y = Math.max(315, Math.min(gameConfig.height - 48, position.y + drag.offsetY));
+      } else {
+        const pointerAngle = Math.atan2(position.y - drag.rig.y, position.x - drag.rig.x);
+        drag.rig.rotation = normalizeAngle(
+          drag.rig.rotation + normalizeAngle(pointerAngle - drag.pointerAngle)
+        );
+        drag.pointerAngle = pointerAngle;
+        updateRigAlignment(drag.rig);
+      }
+      return;
+    }
+
+    const astrolabe = findAstrolabeAt(position.x, position.y);
+    if (astrolabe) {
+      gameState.hoveredTidepool = -1;
+      canvas.style.cursor = "grab";
+      return;
+    }
+
     const pool = findTidepoolAt(position.x, position.y);
     gameState.hoveredTidepool = pool ? pool.index : -1;
     canvas.style.cursor = pool ? "pointer" : "default";
   });
 
   canvas.addEventListener("pointerleave", () => {
+    if (gameState.draggingRig) {
+      return;
+    }
     gameState.hoveredTidepool = -1;
     canvas.style.cursor = "default";
   });
 
   canvas.addEventListener("pointerdown", (event) => {
     const position = getCanvasPosition(event);
+    const astrolabe = findAstrolabeAt(position.x, position.y);
+    if (astrolabe) {
+      const mode = astrolabe.distance <= 11 ? "move" : "rotate";
+      gameState.draggingRig = {
+        rig: astrolabe.rig,
+        mode,
+        pointerAngle: Math.atan2(position.y - astrolabe.rig.y, position.x - astrolabe.rig.x),
+        offsetX: astrolabe.rig.x - position.x,
+        offsetY: astrolabe.rig.y - position.y
+      };
+      canvas.style.cursor = mode === "move" ? "move" : "grabbing";
+      canvas.setPointerCapture(event.pointerId);
+      status.textContent = mode === "move"
+        ? "Moving astrolabe rig."
+        : "Rotate the rings to align the star indicator.";
+      return;
+    }
+
     const pool = findTidepoolAt(position.x, position.y);
     if (!pool) {
       return;
@@ -546,6 +739,25 @@
       gameState.interactionRipples.shift();
     }
   });
+
+  function finishRigDrag(event) {
+    if (!gameState.draggingRig) {
+      return;
+    }
+
+    const rig = gameState.draggingRig.rig;
+    gameState.draggingRig = null;
+    canvas.style.cursor = "default";
+    status.textContent = rig.alignment > 0.92
+      ? `${rig.label} aligned with its guide star.`
+      : "Drag rig centers to move them; drag their rings to align the star.";
+    if (canvas.hasPointerCapture(event.pointerId)) {
+      canvas.releasePointerCapture(event.pointerId);
+    }
+  }
+
+  canvas.addEventListener("pointerup", finishRigDrag);
+  canvas.addEventListener("pointercancel", finishRigDrag);
 
   function gameLoop(timestamp) {
     if (!gameState.isRunning) {
@@ -570,6 +782,7 @@
   context.clearRect(0, 0, gameConfig.width, gameConfig.height);
 
   gameState.isRunning = true;
-  status.textContent = "Twilight skies, quiet tidepools, and a sheltered shore.";
+  astrolabeRigs.forEach(updateRigAlignment);
+  status.textContent = "Drag rig centers to move them; drag their rings to align the star.";
   window.requestAnimationFrame(gameLoop);
 })();
