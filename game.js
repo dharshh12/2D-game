@@ -26,7 +26,7 @@
       label: "WEST RIG",
       x: 150,
       y: 354,
-      rotation: -0.5,
+      rotation: 0.25,
       targetAngle: -1.8,
       alignment: 0,
       radius: 34,
@@ -41,7 +41,7 @@
       label: "EAST RIG",
       x: 650,
       y: 354,
-      rotation: 0.38,
+      rotation: -1.8,
       targetAngle: -1.2,
       alignment: 0,
       radius: 34,
@@ -52,6 +52,14 @@
       ]
     }
   ];
+
+  const bearingSystem = {
+    targetStar: { x: 400, y: 150 },
+    intersection: null,
+    bearingDegrees: null,
+    targetError: null,
+    locked: false
+  };
 
   const astralUnits = [
     { x: 350, y: 371, phase: 0.4, color: "#b8ecde" },
@@ -107,6 +115,7 @@
     gameState.interactionRipples = gameState.interactionRipples.filter(
       (ripple) => gameState.elapsedTime - ripple.startedAt < 1.2
     );
+    updateBearingSystem();
   }
 
   function drawSky() {
@@ -455,8 +464,141 @@
   }
 
   function updateRigAlignment(rig) {
+    rig.targetAngle = Math.atan2(
+      bearingSystem.targetStar.y - rig.y,
+      bearingSystem.targetStar.x - rig.x
+    );
     const difference = Math.abs(normalizeAngle(rig.rotation - rig.targetAngle));
     rig.alignment = 1 - difference / Math.PI;
+  }
+
+  function crossProduct(ax, ay, bx, by) {
+    return ax * by - ay * bx;
+  }
+
+  function calculateBearingIntersection(firstRig, secondRig) {
+    const firstDirection = { x: Math.cos(firstRig.rotation), y: Math.sin(firstRig.rotation) };
+    const secondDirection = { x: Math.cos(secondRig.rotation), y: Math.sin(secondRig.rotation) };
+    const determinant = crossProduct(
+      firstDirection.x,
+      firstDirection.y,
+      secondDirection.x,
+      secondDirection.y
+    );
+    if (Math.abs(determinant) < 0.0001) {
+      return null;
+    }
+
+    const baselineX = secondRig.x - firstRig.x;
+    const baselineY = secondRig.y - firstRig.y;
+    const firstDistance = crossProduct(baselineX, baselineY, secondDirection.x, secondDirection.y)
+      / determinant;
+    const secondDistance = crossProduct(baselineX, baselineY, firstDirection.x, firstDirection.y)
+      / determinant;
+    if (firstDistance <= 0 || secondDistance <= 0) {
+      return null;
+    }
+
+    const x = firstRig.x + firstDirection.x * firstDistance;
+    const y = firstRig.y + firstDirection.y * firstDistance;
+    const centerX = (firstRig.x + secondRig.x) / 2;
+    const centerY = (firstRig.y + secondRig.y) / 2;
+    return {
+      x,
+      y,
+      bearingDegrees: (Math.atan2(x - centerX, centerY - y) * 180 / Math.PI + 360) % 360,
+      targetError: Math.hypot(x - bearingSystem.targetStar.x, y - bearingSystem.targetStar.y)
+    };
+  }
+
+  function updateBearingSystem() {
+    astrolabeRigs.forEach(updateRigAlignment);
+    bearingSystem.intersection = calculateBearingIntersection(astrolabeRigs[0], astrolabeRigs[1]);
+    bearingSystem.bearingDegrees = bearingSystem.intersection
+      ? bearingSystem.intersection.bearingDegrees
+      : null;
+    bearingSystem.targetError = bearingSystem.intersection
+      ? bearingSystem.intersection.targetError
+      : null;
+    bearingSystem.locked = Boolean(
+      bearingSystem.intersection
+      && astrolabeRigs.every((rig) => rig.alignment >= 0.985)
+      && bearingSystem.targetError <= 12
+    );
+  }
+
+  function drawBearingSystem() {
+    const intersection = bearingSystem.intersection;
+    astrolabeRigs.forEach((rig, index) => {
+      const endX = intersection
+        ? intersection.x
+        : rig.x + Math.cos(rig.rotation) * 260;
+      const endY = intersection
+        ? intersection.y
+        : rig.y + Math.sin(rig.rotation) * 260;
+      context.beginPath();
+      context.moveTo(rig.x, rig.y);
+      context.lineTo(endX, endY);
+      context.setLineDash([5, 6]);
+      context.strokeStyle = bearingSystem.locked
+        ? "rgba(197, 242, 211, 0.75)"
+        : index === 0
+          ? "rgba(235, 213, 176, 0.36)"
+          : "rgba(184, 218, 210, 0.36)";
+      context.lineWidth = bearingSystem.locked ? 1.8 : 1.2;
+      context.stroke();
+    });
+    context.setLineDash([]);
+
+    const target = bearingSystem.targetStar;
+    const targetGlow = context.createRadialGradient(target.x, target.y, 1, target.x, target.y, 20);
+    targetGlow.addColorStop(0, "rgba(255, 242, 203, 0.65)");
+    targetGlow.addColorStop(1, "rgba(255, 242, 203, 0)");
+    context.fillStyle = targetGlow;
+    context.beginPath();
+    context.arc(target.x, target.y, 20, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#fff2cf";
+    context.beginPath();
+    context.moveTo(target.x, target.y - 5);
+    context.lineTo(target.x + 2, target.y - 2);
+    context.lineTo(target.x + 5, target.y);
+    context.lineTo(target.x + 2, target.y + 2);
+    context.lineTo(target.x, target.y + 5);
+    context.lineTo(target.x - 2, target.y + 2);
+    context.lineTo(target.x - 5, target.y);
+    context.lineTo(target.x - 2, target.y - 2);
+    context.closePath();
+    context.fill();
+
+    if (intersection
+      && intersection.x >= 0
+      && intersection.x <= gameConfig.width
+      && intersection.y >= 0
+      && intersection.y <= gameConfig.height) {
+      context.beginPath();
+      context.arc(intersection.x, intersection.y, bearingSystem.locked ? 8 : 5, 0, Math.PI * 2);
+      context.strokeStyle = bearingSystem.locked ? "#d6ffe2" : "#c2e7dc";
+      context.lineWidth = 1.5;
+      context.stroke();
+      context.beginPath();
+      context.moveTo(intersection.x - 10, intersection.y);
+      context.lineTo(intersection.x + 10, intersection.y);
+      context.moveTo(intersection.x, intersection.y - 10);
+      context.lineTo(intersection.x, intersection.y + 10);
+      context.stroke();
+    }
+
+    const bearingText = bearingSystem.bearingDegrees === null
+      ? "NODE BEARING  —  ·  NO FIX"
+      : `NODE BEARING  ${String(Math.round(bearingSystem.bearingDegrees) % 360).padStart(3, "0")}°  ·  ${bearingSystem.locked ? "LOCKED" : "SEARCHING"}`;
+    context.fillStyle = "rgba(20, 31, 49, 0.78)";
+    context.fillRect(302, 14, 196, 24);
+    context.font = "600 11px system-ui, sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillStyle = bearingSystem.locked ? "#d9ffe5" : "#e4d7bf";
+    context.fillText(bearingText, gameConfig.width / 2, 26);
   }
 
   function drawAstrolabeRigs() {
@@ -653,6 +795,7 @@
     drawAstralUnits();
     context.drawImage(foregroundCanvas, 0, 0);
     drawTidepoolSurfaces();
+    drawBearingSystem();
     drawAstrolabeRigs();
     drawInteractiveObjects();
     drawPlayerIndicators();
@@ -679,7 +822,8 @@
           drag.rig.rotation + normalizeAngle(pointerAngle - drag.pointerAngle)
         );
         drag.pointerAngle = pointerAngle;
-        updateRigAlignment(drag.rig);
+        updateBearingSystem();
+        status.textContent = `${drag.rig.label} alignment: ${Math.round(drag.rig.alignment * 100)}%.`;
       }
       return;
     }
@@ -747,10 +891,13 @@
 
     const rig = gameState.draggingRig.rig;
     gameState.draggingRig = null;
+    updateBearingSystem();
     canvas.style.cursor = "default";
-    status.textContent = rig.alignment > 0.92
-      ? `${rig.label} aligned with its guide star.`
-      : "Drag rig centers to move them; drag their rings to align the star.";
+    status.textContent = bearingSystem.locked
+      ? `Two-node star bearing locked at ${String(Math.round(bearingSystem.bearingDegrees) % 360).padStart(3, "0")}°.`
+      : rig.alignment > 0.92
+        ? `${rig.label} aligned. Align the other node to calculate the star bearing.`
+        : "Align both astrolabe nodes with the guide star to calculate its bearing.";
     if (canvas.hasPointerCapture(event.pointerId)) {
       canvas.releasePointerCapture(event.pointerId);
     }
@@ -782,7 +929,7 @@
   context.clearRect(0, 0, gameConfig.width, gameConfig.height);
 
   gameState.isRunning = true;
-  astrolabeRigs.forEach(updateRigAlignment);
-  status.textContent = "Drag rig centers to move them; drag their rings to align the star.";
+  updateBearingSystem();
+  status.textContent = "Align both astrolabe nodes with the guide star to calculate its bearing.";
   window.requestAnimationFrame(gameLoop);
 })();
