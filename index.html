@@ -4,14 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101522">
-  <title>Moonlit Cove</title>
+  <title>Halcyon Astrolabe</title>
   <link rel="stylesheet" href="style.css">
   <script src="game.js" defer></script>
 </head>
 <body>
   <main class="game-shell">
-    <h1>Moonlit Cove</h1>
-    <div class="game-content">
+    <h1>Halcyon Astrolabe</h1>
+    <p class="game-tagline">A moonlit cove star-finding adventure</p>
+    <div class="game-content" id="game-content" inert aria-hidden="true">
       <section class="game-hud" id="game-hud" aria-label="Game heads-up display">
         <div class="hud-topline">
           <section class="level-intro" id="level-intro" aria-label="Level 1 objective">
@@ -116,6 +117,49 @@
       </div>
       <p class="game-status" id="game-status" aria-live="polite">Initializing game…</p>
     </div>
+    <section
+      class="game-screen"
+      id="game-screen"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="screen-title"
+      aria-describedby="screen-description"
+    >
+      <div class="screen-card">
+        <p class="screen-kicker" id="screen-kicker">HALCYON ASTROLABE · TWO COVE EXPEDITIONS</p>
+        <h2 class="screen-title" id="screen-title">Chart the Cove Before Dawn</h2>
+        <p class="screen-description" id="screen-description">
+          Tune the astrolabes, trace the guide stars, and uncover the Tidal Lantern. Each expedition gives you three minutes to align its rings and find its star.
+        </p>
+        <p class="screen-victory-note" id="screen-victory-note" hidden>
+          TWO COVES CHARTED · ALL OBJECTIVES COMPLETE
+        </p>
+        <button type="button" class="screen-action" id="screen-action-button" autofocus>Begin Voyage</button>
+        <div class="screen-instructions" id="screen-instructions" role="group" aria-label="How to play">
+          <article class="instruction-card">
+            <span class="instruction-key">W A S D · PAD</span>
+            <h3>Explore</h3>
+            <p>Navigate around deep pools to reach each astrolabe station.</p>
+          </article>
+          <article class="instruction-card">
+            <span class="instruction-key">E · 1–3 · ← →</span>
+            <h3>Align the rings</h3>
+            <p>Attune nearby, choose a ring, and turn it toward the guide star.</p>
+          </article>
+          <article class="instruction-card">
+            <span class="instruction-key">SHIFT · REST</span>
+            <h3>Manage energy</h3>
+            <p>Dash with Travel power. Both batteries recharge while you rest.</p>
+          </article>
+          <article class="instruction-card">
+            <span class="instruction-key">↑ ↓ · Q</span>
+            <h3>Read the tide</h3>
+            <p>Switch stations with the arrows. In Level 2, Q steadies you against eddies.</p>
+          </article>
+        </div>
+        <p class="screen-footer" id="screen-footer">Level 2 unlocks when you secure the Cove Guide.</p>
+      </div>
+    </section>
   </main>
 </body>
 </html>

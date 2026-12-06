@@ -34,6 +34,7 @@
 
   const gameState = {
     isRunning: false,
+    isStarted: false,
     currentLevel: 1,
     elapsedTime: 0,
     frameCount: 0,
@@ -54,6 +55,7 @@
     activeEddyIndex: -1,
     dawnRemaining: gameConfig.dawnDurationSeconds,
     objectiveComplete: false,
+    campaignComplete: false,
     timeExpired: false,
     levelObjectives: {
       alignedRingCount: 0,
@@ -328,6 +330,15 @@
   let stars = [...backgroundStars, targetStar];
 
   const canvas = document.getElementById("game-canvas");
+  const gameContent = document.getElementById("game-content");
+  const gameScreen = document.getElementById("game-screen");
+  const gameScreenKicker = document.getElementById("screen-kicker");
+  const gameScreenTitle = document.getElementById("screen-title");
+  const gameScreenDescription = document.getElementById("screen-description");
+  const gameScreenInstructions = document.getElementById("screen-instructions");
+  const gameScreenVictoryNote = document.getElementById("screen-victory-note");
+  const gameScreenFooter = document.getElementById("screen-footer");
+  const gameScreenActionButton = document.getElementById("screen-action-button");
   const status = document.getElementById("game-status");
   const restartButton = document.getElementById("restart-button");
   const nextLevelButton = document.getElementById("next-level-button");
@@ -395,6 +406,10 @@
   context.imageSmoothingEnabled = true;
 
   function update(deltaTime) {
+    if (!gameState.isStarted) {
+      return;
+    }
+
     gameState.elapsedTime += deltaTime;
     gameState.frameCount += 1;
     for (let index = gameState.interactionRipples.length - 1; index >= 0; index -= 1) {
@@ -433,8 +448,11 @@
         nextLevelButton.hidden = false;
         status.textContent = "Level 1 complete · both objectives achieved. Level 2 is unlocked.";
       } else {
-        restartButton.textContent = "Replay Level 2";
+        gameState.campaignComplete = true;
+        restartButton.hidden = true;
         nextLevelButton.hidden = true;
+        levelOneButton.hidden = true;
+        showCampaignVictory();
         status.textContent = "Level 2 complete · all four stations aligned and the Tidal Lantern triangulated.";
       }
       return;
@@ -1222,6 +1240,7 @@
     gameState.levelObjectives.ringsAligned = false;
     gameState.levelObjectives.starTriangulated = false;
     gameState.levelObjectives.complete = false;
+    gameState.campaignComplete = false;
     gameState.batteries.travel = batteryConfig.capacity;
     gameState.batteries.astrolabe = batteryConfig.capacity;
     gameState.batteryLastUsed.travel = 0;
@@ -1248,6 +1267,37 @@
   function restartGame() {
     gameState.levelObjectives.level2Unlocked = gameState.currentLevel === 2;
     resetGameRun();
+  }
+
+  function showCampaignVictory() {
+    gameScreenKicker.textContent = "VOYAGE COMPLETE";
+    gameScreenTitle.textContent = "The Tidal Lantern Awakes";
+    gameScreenDescription.textContent = "You aligned every astrolabe and found both guide stars. The cove is charted, the tide is at peace, and your voyage is complete.";
+    gameScreenInstructions.hidden = true;
+    gameScreenVictoryNote.hidden = false;
+    gameScreenFooter.hidden = true;
+    gameScreenActionButton.textContent = "Play Again";
+    gameScreen.hidden = false;
+    gameContent.inert = true;
+    gameContent.setAttribute("aria-hidden", "true");
+    gameScreenActionButton.focus();
+  }
+
+  function startGame() {
+    if (gameState.campaignComplete) {
+      activateLevel(1);
+      gameState.levelObjectives.level2Unlocked = false;
+      resetGameRun();
+    }
+
+    gameState.isStarted = true;
+    gameScreen.hidden = true;
+    gameContent.inert = false;
+    gameContent.removeAttribute("aria-hidden");
+    canvas.focus();
+    if (audioConfig.enabled) {
+      playSoundEffect("interact");
+    }
   }
 
   function transitionToLevel2() {
@@ -2400,7 +2450,9 @@
     context.font = "600 24px system-ui, sans-serif";
     context.fillText(
       gameState.objectiveComplete
-        ? `LEVEL ${gameState.currentLevel} COMPLETE`
+        ? gameState.campaignComplete
+          ? "VOYAGE COMPLETE"
+          : `LEVEL ${gameState.currentLevel} COMPLETE`
         : "DAWN HAS ARRIVED",
       gameConfig.width / 2,
       276
@@ -2409,9 +2461,11 @@
     context.font = "500 13px system-ui, sans-serif";
     context.fillText(
       gameState.objectiveComplete
-        ? gameState.currentLevel === 1
-          ? "Both objectives complete · Level 2 unlocked."
-          : "All four stations aligned · the Tidal Lantern is secured."
+        ? gameState.campaignComplete
+          ? "Both guide stars secured · the cove is charted."
+          : gameState.currentLevel === 1
+            ? "Both objectives complete · Level 2 unlocked."
+            : "All four stations aligned · the Tidal Lantern is secured."
         : "The star bearing was not secured in time.",
       gameConfig.width / 2,
       306
@@ -2699,6 +2753,7 @@
   nextLevelButton.addEventListener("click", transitionToLevel2);
   levelOneButton.addEventListener("click", transitionToLevel1);
   restartButton.addEventListener("click", restartGame);
+  gameScreenActionButton.addEventListener("click", startGame);
   configureSoundControl();
   soundButton.addEventListener("click", toggleSound);
 
