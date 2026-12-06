@@ -397,11 +397,12 @@
   function update(deltaTime) {
     gameState.elapsedTime += deltaTime;
     gameState.frameCount += 1;
-    gameState.interactionRipples = gameState.interactionRipples.filter(
-      (ripple) => gameState.elapsedTime - ripple.startedAt < 1.2
-    );
+    for (let index = gameState.interactionRipples.length - 1; index >= 0; index -= 1) {
+      if (gameState.elapsedTime - gameState.interactionRipples[index].startedAt >= 1.2) {
+        gameState.interactionRipples.splice(index, 1);
+      }
+    }
     updateRingAnimations(deltaTime);
-    updateBearingSystem();
     updateDawnCountdown(deltaTime);
     updateDawnHud();
     updateMoonTide(deltaTime);
@@ -931,7 +932,10 @@
       const lowThreshold = gauge.key === "travel" && gameState.currentLevel === 2
         ? minimumDashCharge
         : batteryConfig.capacity * 0.2;
-      gauge.meter.classList.toggle("low", gameState.batteries[gauge.key] <= lowThreshold);
+      const isLow = gameState.batteries[gauge.key] <= lowThreshold;
+      if (gauge.meter.classList.contains("low") !== isLow) {
+        gauge.meter.classList.toggle("low", isLow);
+      }
     });
 
     const travel = gameState.batteries.travel;
@@ -939,16 +943,22 @@
     const dashHasCharge = gameState.currentLevel === 2
       ? travel >= minimumDashCharge
       : travel > profile.dashBatteryCost;
-    dashButton.disabled = isGameFinished()
+    const dashDisabled = isGameFinished()
       || gameState.elapsedTime < gameState.dashCooldownUntil
       || !dashHasCharge;
-    paceButton.disabled = isGameFinished() || gameState.currentLevel !== 2;
-    dashButton.setAttribute(
-      "aria-label",
-      gameState.currentLevel === 2
-        ? `Dash costs ${profile.dashBatteryCost} Travel battery plus energy for distance`
-        : `Dash, costs ${profile.dashBatteryCost} Travel battery`
-    );
+    if (dashButton.disabled !== dashDisabled) {
+      dashButton.disabled = dashDisabled;
+    }
+    const paceDisabled = isGameFinished() || gameState.currentLevel !== 2;
+    if (paceButton.disabled !== paceDisabled) {
+      paceButton.disabled = paceDisabled;
+    }
+    const dashLabel = gameState.currentLevel === 2
+      ? `Dash costs ${profile.dashBatteryCost} Travel battery plus energy for distance`
+      : `Dash, costs ${profile.dashBatteryCost} Travel battery`;
+    if (dashButton.getAttribute("aria-label") !== dashLabel) {
+      dashButton.setAttribute("aria-label", dashLabel);
+    }
 
     const warnings = [];
     if (gameState.currentLevel === 2 && travel <= 0) {
@@ -977,7 +987,10 @@
     if (energyFeedback.textContent.trim() !== feedback) {
       energyFeedback.textContent = feedback;
     }
-    energyFeedback.classList.toggle("is-warning", warnings.length > 0);
+    const hasWarning = warnings.length > 0;
+    if (energyFeedback.classList.contains("is-warning") !== hasWarning) {
+      energyFeedback.classList.toggle("is-warning", hasWarning);
+    }
   }
 
   function consumeAstrolabeBattery(amount) {
@@ -1030,7 +1043,7 @@
     }) || null;
   }
 
-  function playerCollidesAt(x, y) {
+  function playerCollidesAt(x, y, blockingPool) {
     const centerY = y - playerCollision.centerOffsetY;
     const overlapsCircle = (objectX, objectY, objectRadius) => (
       Math.hypot(x - objectX, centerY - objectY)
@@ -1045,7 +1058,7 @@
       return true;
     }
 
-    return Boolean(findTidepoolObstacleAt(x, y));
+    return Boolean(blockingPool);
   }
 
   function movePlayerAxis(axis, distance) {
@@ -1063,7 +1076,7 @@
         || nextY < playerCollision.minY
         || nextY > playerCollision.maxY;
       const blockingPool = findTidepoolObstacleAt(nextX, nextY);
-      if (outsideBounds || playerCollidesAt(nextX, nextY)) {
+      if (outsideBounds || playerCollidesAt(nextX, nextY, blockingPool)) {
         if (blockingPool
           && gameState.elapsedTime - gameState.lastObstacleNotice >= 1.2) {
           gameState.lastObstacleNotice = gameState.elapsedTime;
@@ -2036,7 +2049,6 @@
 
   function drawAstrolabeRigs() {
     astrolabeRigs.forEach((rig, rigIndex) => {
-      updateRigAlignment(rig);
       context.save();
       context.translate(rig.x, rig.y);
 
