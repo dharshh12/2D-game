@@ -17,6 +17,18 @@
     lastFrameTime: 0
   };
 
+  const astralUnits = [
+    { x: 350, y: 371, phase: 0.4, color: "#b8ecde" },
+    { x: 458, y: 382, phase: 2.1, color: "#f4d7a8" }
+  ];
+
+  const interactiveObjects = [
+    { x: 246, y: 474, phase: 0.2 },
+    { x: 557, y: 466, phase: 1.7 }
+  ];
+
+  const playerIndicator = { x: 402, y: 544 };
+
   const stars = Array.from({ length: 48 }, (_, index) => ({
     x: (index * 173 + 47) % gameConfig.width,
     y: 18 + ((index * 79) % 178),
@@ -27,14 +39,23 @@
   const canvas = document.getElementById("game-canvas");
   const status = document.getElementById("game-status");
   const context = canvas.getContext("2d");
+  const sceneCanvas = document.createElement("canvas");
+  const sceneContext = sceneCanvas.getContext("2d");
+  const foregroundCanvas = document.createElement("canvas");
+  const foregroundContext = foregroundCanvas.getContext("2d");
 
-  if (!context) {
+  if (!context || !sceneContext || !foregroundContext) {
     status.textContent = "Unable to initialize the game canvas.";
     return;
   }
 
   canvas.width = gameConfig.width;
   canvas.height = gameConfig.height;
+  sceneCanvas.width = gameConfig.width;
+  sceneCanvas.height = gameConfig.height;
+  foregroundCanvas.width = gameConfig.width;
+  foregroundCanvas.height = gameConfig.height;
+  context.imageSmoothingEnabled = true;
 
   function update(deltaTime) {
     gameState.elapsedTime += deltaTime;
@@ -54,16 +75,6 @@
     afterglow.addColorStop(1, "rgba(255, 202, 158, 0)");
     context.fillStyle = afterglow;
     context.fillRect(0, 0, gameConfig.width, 330);
-
-    stars.forEach((star) => {
-      const shimmer = 0.42 + Math.sin(gameState.elapsedTime * 1.4 + star.phase) * 0.28;
-      context.globalAlpha = shimmer;
-      context.fillStyle = "#fff2d6";
-      context.beginPath();
-      context.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
-      context.fill();
-    });
-    context.globalAlpha = 1;
 
     const moonGlow = context.createRadialGradient(620, 104, 8, 620, 104, 90);
     moonGlow.addColorStop(0, "rgba(255, 229, 187, 0.25)");
@@ -129,7 +140,21 @@
     water.addColorStop(1, gameConfig.oceanDeep);
     context.fillStyle = water;
     context.fillRect(0, 290, gameConfig.width, 310);
+  }
 
+  function drawStars() {
+    stars.forEach((star) => {
+      const shimmer = 0.38 + Math.sin(gameState.elapsedTime * 1.4 + star.phase) * 0.3;
+      context.globalAlpha = shimmer;
+      context.fillStyle = "#fff2d6";
+      context.beginPath();
+      context.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+      context.fill();
+    });
+    context.globalAlpha = 1;
+  }
+
+  function drawWaterMotion() {
     for (let row = 0; row < 9; row += 1) {
       const y = 316 + row * 22;
       const drift = gameState.elapsedTime * (5 + row * 0.35);
@@ -267,12 +292,96 @@
     });
   }
 
-  function render() {
+  function drawAstralUnits() {
+    astralUnits.forEach((unit) => {
+      const y = unit.y + Math.sin(gameState.elapsedTime * 1.5 + unit.phase) * 3;
+      const glow = context.createRadialGradient(unit.x, y, 1, unit.x, y, 24);
+      glow.addColorStop(0, `${unit.color}88`);
+      glow.addColorStop(1, `${unit.color}00`);
+      context.fillStyle = glow;
+      context.beginPath();
+      context.arc(unit.x, y, 24, 0, Math.PI * 2);
+      context.fill();
+
+      context.globalAlpha = 0.72 + Math.sin(gameState.elapsedTime * 2 + unit.phase) * 0.16;
+      context.fillStyle = unit.color;
+      context.beginPath();
+      context.moveTo(unit.x, y - 6);
+      context.lineTo(unit.x + 4, y);
+      context.lineTo(unit.x, y + 6);
+      context.lineTo(unit.x - 4, y);
+      context.closePath();
+      context.fill();
+      context.globalAlpha = 1;
+    });
+  }
+
+  function drawInteractiveObjects() {
+    interactiveObjects.forEach((object) => {
+      const pulse = 0.55 + (Math.sin(gameState.elapsedTime * 2.2 + object.phase) + 1) * 0.18;
+      context.globalAlpha = pulse;
+      context.strokeStyle = "#f4d9a8";
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.arc(object.x, object.y, 13 + pulse * 3, 0, Math.PI * 2);
+      context.stroke();
+      context.globalAlpha = 1;
+
+      context.fillStyle = "#eed7b2";
+      context.beginPath();
+      context.ellipse(object.x, object.y, 8, 5, -0.15, Math.PI, Math.PI * 2);
+      context.quadraticCurveTo(object.x, object.y + 8, object.x - 8, object.y);
+      context.fill();
+      context.strokeStyle = "rgba(255, 242, 214, 0.8)";
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(object.x, object.y - 4);
+      context.lineTo(object.x, object.y + 2);
+      context.stroke();
+    });
+  }
+
+  function drawPlayerIndicators() {
+    const pulse = 0.65 + Math.sin(gameState.elapsedTime * 2.4) * 0.2;
+    context.globalAlpha = pulse;
+    context.strokeStyle = "#d9f1e4";
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.arc(playerIndicator.x, playerIndicator.y - 13, 12, 0, Math.PI * 2);
+    context.stroke();
+
+    context.fillStyle = "#f2dfc6";
+    context.beginPath();
+    context.moveTo(playerIndicator.x, playerIndicator.y);
+    context.lineTo(playerIndicator.x - 5, playerIndicator.y - 8);
+    context.lineTo(playerIndicator.x + 5, playerIndicator.y - 8);
+    context.closePath();
+    context.fill();
+    context.globalAlpha = 1;
+
+    context.fillStyle = "#f2dfc6";
+    context.font = "600 9px system-ui, sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "bottom";
+    context.fillText("YOU", playerIndicator.x, playerIndicator.y - 30);
+  }
+
+  function drawEnvironment() {
     drawSky();
     drawDistantCoast();
     drawOcean();
     drawTidepool();
-    drawShoreRocks();
+  }
+
+  function render() {
+    context.clearRect(0, 0, gameConfig.width, gameConfig.height);
+    context.drawImage(sceneCanvas, 0, 0);
+    drawStars();
+    drawWaterMotion();
+    drawAstralUnits();
+    context.drawImage(foregroundCanvas, 0, 0);
+    drawInteractiveObjects();
+    drawPlayerIndicators();
   }
 
   function gameLoop(timestamp) {
@@ -282,13 +391,20 @@
 
     const deltaTime = gameState.lastFrameTime === 0
       ? 0
-      : (timestamp - gameState.lastFrameTime) / 1000;
+      : Math.min((timestamp - gameState.lastFrameTime) / 1000, 0.05);
 
     gameState.lastFrameTime = timestamp;
     update(deltaTime);
     render();
     window.requestAnimationFrame(gameLoop);
   }
+
+  drawEnvironment();
+  sceneContext.drawImage(canvas, 0, 0);
+  context.clearRect(0, 0, gameConfig.width, gameConfig.height);
+  drawShoreRocks();
+  foregroundContext.drawImage(canvas, 0, 0);
+  context.clearRect(0, 0, gameConfig.width, gameConfig.height);
 
   gameState.isRunning = true;
   status.textContent = "Twilight skies, quiet tidepools, and a sheltered shore.";
