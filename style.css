@@ -46,6 +46,64 @@ h1 {
   line-height: 1.45;
 }
 
+.objective-hud {
+  display: grid;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid #394a60;
+  border-radius: 8px;
+  background: #19283b;
+}
+
+.objective-heading {
+  margin: 0 0 2px;
+  color: #c5dcd2;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-align: left;
+}
+
+.objective-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+
+.objective-check {
+  color: #e7c995;
+  font-size: 1rem;
+}
+
+.objective-copy {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.objective-name {
+  color: #f0e9df;
+  font-size: 0.78rem;
+}
+
+.objective-detail,
+.objective-status {
+  color: #bbc1c8;
+  font-size: 0.68rem;
+}
+
+.objective-row.is-complete .objective-check,
+.objective-row.is-complete .objective-status {
+  color: #b8ecde;
+}
+
+.objective-row.is-complete .objective-status {
+  font-weight: 700;
+}
+
 #game-canvas {
   display: block;
   width: 100%;
@@ -233,6 +291,52 @@ h1 {
   font-size: 0.8em;
 }
 
+.level2-preview {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 24px;
+  padding: 32px 20px;
+  border: 1px solid #394a60;
+  border-radius: 12px;
+  background: #19283b;
+}
+
+#level2-preview[hidden] {
+  display: none;
+}
+
+.level2-preview h2,
+.level2-preview p {
+  margin: 0;
+}
+
+.level2-preview h2 {
+  color: #f2dfc6;
+  font-size: 1.4rem;
+  font-weight: 500;
+}
+
+.level2-preview p:not(.level-label) {
+  max-width: 480px;
+  color: #bbc1c8;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.level2-preview .level-label {
+  margin: 0;
+}
+
+.level2-preview .interact-button {
+  margin-top: 8px;
+}
+
+#next-level-button {
+  border-color: #b8ecde;
+  color: #d5ffe2;
+}
+
 .movement-control:active,
 .interact-button:active {
   background: #405268;
@@ -258,6 +362,18 @@ h1 {
 
   .level-objective {
     font-size: 0.72rem;
+  }
+
+  .objective-hud {
+    padding: 8px 9px;
+  }
+
+  .objective-row {
+    gap: 5px;
+  }
+
+  .objective-status {
+    font-size: 0.64rem;
   }
 
   .battery-hud {

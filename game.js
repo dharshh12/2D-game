@@ -48,6 +48,13 @@
     dawnRemaining: gameConfig.dawnDurationSeconds,
     objectiveComplete: false,
     timeExpired: false,
+    levelObjectives: {
+      alignedRingCount: 0,
+      ringsAligned: false,
+      starTriangulated: false,
+      complete: false,
+      level2Unlocked: false
+    },
     batteries: {
       travel: batteryConfig.capacity,
       astrolabe: batteryConfig.capacity
@@ -195,6 +202,24 @@
   const canvas = document.getElementById("game-canvas");
   const status = document.getElementById("game-status");
   const restartButton = document.getElementById("restart-button");
+  const nextLevelButton = document.getElementById("next-level-button");
+  const levelOneContent = document.getElementById("level-one-content");
+  const level2Preview = document.getElementById("level2-preview");
+  const replayLevelOneButton = document.getElementById("replay-level-one-button");
+  const objectiveHud = {
+    rings: {
+      row: document.getElementById("ring-objective-row"),
+      check: document.getElementById("ring-objective-check"),
+      detail: document.getElementById("ring-objective-detail"),
+      status: document.getElementById("ring-objective-status")
+    },
+    bearing: {
+      row: document.getElementById("bearing-objective-row"),
+      check: document.getElementById("bearing-objective-check"),
+      detail: document.getElementById("bearing-objective-detail"),
+      status: document.getElementById("bearing-objective-status")
+    }
+  };
   const batteryHud = [
     {
       key: "travel",
@@ -250,12 +275,15 @@
     if (isGameFinished()) {
       return;
     }
-    if (bearingSystem.targetAcquired) {
+    if (gameState.levelObjectives.complete) {
       gameState.objectiveComplete = true;
+      gameState.levelObjectives.level2Unlocked = true;
       playerKeysClear();
       gameState.draggingRig = null;
       restartButton.hidden = false;
-      status.textContent = "The Cove Guide is triangulated before dawn.";
+      restartButton.textContent = "Replay Level 1";
+      nextLevelButton.hidden = false;
+      status.textContent = "Level 1 complete · both objectives achieved. Level 2 is unlocked.";
       return;
     }
 
@@ -266,6 +294,8 @@
       gameState.draggingRig = null;
       canvas.style.cursor = "default";
       restartButton.hidden = false;
+      restartButton.textContent = "Restart";
+      nextLevelButton.hidden = true;
       status.textContent = "Dawn has arrived before the Cove Guide was found.";
     }
   }
@@ -626,6 +656,11 @@
     gameState.dawnRemaining = gameConfig.dawnDurationSeconds;
     gameState.objectiveComplete = false;
     gameState.timeExpired = false;
+    gameState.levelObjectives.alignedRingCount = 0;
+    gameState.levelObjectives.ringsAligned = false;
+    gameState.levelObjectives.starTriangulated = false;
+    gameState.levelObjectives.complete = false;
+    gameState.levelObjectives.level2Unlocked = false;
     gameState.batteries.travel = batteryConfig.capacity;
     gameState.batteries.astrolabe = batteryConfig.capacity;
     gameState.batteryLastUsed.travel = 0;
@@ -633,11 +668,25 @@
     gameState.batteryWarnings.astrolabe = false;
     playerKeysClear();
     restartButton.hidden = true;
+    restartButton.textContent = "Restart";
+    nextLevelButton.hidden = true;
+    levelOneContent.hidden = false;
+    level2Preview.hidden = true;
     canvas.style.cursor = "default";
     updateBearingSystem();
     updateBatteryHud();
     status.textContent = "WASD/pad moves · Shift or Dash spends 12 Travel · ring turns use Tuning · rest to recharge.";
     canvas.focus();
+  }
+
+  function transitionToLevel2() {
+    if (!gameState.levelObjectives.level2Unlocked) {
+      return;
+    }
+
+    levelOneContent.hidden = true;
+    level2Preview.hidden = false;
+    replayLevelOneButton.focus();
   }
 
   function drawSky() {
@@ -1164,17 +1213,58 @@
       ? Math.max(0, Math.min(1, 1 - bearingSystem.targetError / targetDistance))
       : 0;
 
-    bearingSystem.targetAcquired = Boolean(
-      bearingSystem.intersection
-      && astrolabeRigs.every((rig) => rig.rings.every((ring) => ring.alignment >= 0.985))
-      && bearingSystem.targetError <= 12
+    const alignedRingCount = rings.filter((ring) => ring.alignment >= 0.985).length;
+    const ringsAligned = alignedRingCount === rings.length;
+    const starTriangulated = Boolean(
+      bearingSystem.intersection && bearingSystem.targetError <= 12
     );
+    gameState.levelObjectives.alignedRingCount = alignedRingCount;
+    gameState.levelObjectives.ringsAligned = ringsAligned;
+    gameState.levelObjectives.starTriangulated = starTriangulated;
+    gameState.levelObjectives.complete = ringsAligned && starTriangulated;
+    bearingSystem.targetAcquired = gameState.levelObjectives.complete;
     bearingSystem.locked = bearingSystem.targetAcquired;
     bearingSystem.progress = bearingSystem.targetAcquired
       ? 100
       : Math.round(
         (bearingSystem.alignmentProgress * 0.7 + bearingSystem.positionProgress * 0.3) * 100
       );
+    updateLevelObjectiveHud();
+  }
+
+  function updateLevelObjectiveHud() {
+    const objectives = gameState.levelObjectives;
+    const ringCount = astrolabeRigs.reduce((total, rig) => total + rig.rings.length, 0);
+    const bearingDetail = objectives.starTriangulated
+      ? "Cove Guide locked within 12 px"
+      : bearingSystem.intersection
+        ? `${Math.round(bearingSystem.targetError)} px from the Cove Guide · 12 px needed`
+        : "Waiting for both forward bearings";
+    updateObjectiveRow(
+      objectiveHud.rings,
+      objectives.ringsAligned,
+      `${objectives.alignedRingCount} of ${ringCount} aligned`
+    );
+    updateObjectiveRow(
+      objectiveHud.bearing,
+      objectives.starTriangulated,
+      bearingDetail
+    );
+  }
+
+  function updateObjectiveRow(objective, complete, detail) {
+    const check = complete ? "✓" : "○";
+    const state = complete ? "Complete" : "In progress";
+    objective.row.classList.toggle("is-complete", complete);
+    if (objective.check.textContent !== check) {
+      objective.check.textContent = check;
+    }
+    if (objective.status.textContent !== state) {
+      objective.status.textContent = state;
+    }
+    if (objective.detail.textContent !== detail) {
+      objective.detail.textContent = detail;
+    }
   }
 
   function drawBearingSystem() {
@@ -1634,7 +1724,7 @@
     context.fillStyle = gameState.objectiveComplete ? "#d9ffe5" : "#ffd0b6";
     context.font = "600 24px system-ui, sans-serif";
     context.fillText(
-      gameState.objectiveComplete ? "COVE GUIDE FOUND" : "DAWN HAS ARRIVED",
+      gameState.objectiveComplete ? "LEVEL 1 COMPLETE" : "DAWN HAS ARRIVED",
       gameConfig.width / 2,
       276
     );
@@ -1642,7 +1732,7 @@
     context.font = "500 13px system-ui, sans-serif";
     context.fillText(
       gameState.objectiveComplete
-        ? "The stars aligned before first light."
+        ? "Both objectives complete · Level 2 unlocked."
         : "The star bearing was not secured in time.",
       gameConfig.width / 2,
       306
@@ -1912,6 +2002,8 @@
     interactWithNearbyStation
   );
   document.getElementById("dash-button").addEventListener("click", startPlayerDash);
+  nextLevelButton.addEventListener("click", transitionToLevel2);
+  replayLevelOneButton.addEventListener("click", restartGame);
   restartButton.addEventListener("click", restartGame);
 
   function gameLoop(timestamp) {

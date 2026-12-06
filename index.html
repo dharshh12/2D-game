@@ -11,53 +11,83 @@
 <body>
   <main class="game-shell">
     <h1>Moonlit Cove</h1>
-    <section class="level-intro" aria-label="Level 1 objective">
-      <p class="level-label">LEVEL 1 · SHELTERED COVE</p>
-      <p class="level-objective">Visit both astrolabe nodes, align their altitude rings, and triangulate the Cove Guide before dawn. Move with WASD or the pad; use E to attune, 1–3 to select a ring, and the arrow keys to align. Moon-tide eddies are dormant in this tutorial.</p>
+    <div id="level-one-content">
+      <section class="level-intro" aria-label="Level 1 objective">
+        <p class="level-label">LEVEL 1 · SHELTERED COVE</p>
+        <p class="level-objective">Visit both astrolabe nodes, align their altitude rings, and triangulate the Cove Guide before dawn. Move with WASD or the pad; use E to attune, 1–3 to select a ring, and the arrow keys to align. Moon-tide eddies are dormant in this tutorial.</p>
+      </section>
+      <canvas
+        id="game-canvas"
+        tabindex="0"
+        aria-label="Level 1: a sheltered cove with two astrolabe nodes and a marked Cove Guide target star. Visit both nodes, align their altitude rings, and triangulate the star within three minutes before dawn. Moon-tide eddies are dormant for this tutorial. The moon tide recedes during the countdown, shrinking small tidepools and exposing more shoreline for navigation. Deep pools with amber rims block movement; shallow pools with mint rims are accessible. The Travel battery drains during movement and dashes; the Tuning battery drains when rotating rings. Both recharge while idle. Focus the scene, then use W A S D to move, or use the on-screen pad. Press Shift or the Dash button to dash, consuming 12 Travel battery. Move near an astrolabe rig and press E or Interact to attune. Use keys 1 to 3 and the left and right arrows to rotate its rings; use up and down arrows to select a rig."
+      >
+        Your browser does not support the HTML canvas element.
+      </canvas>
+      <section class="objective-hud" role="group" aria-label="Level 1 objectives">
+        <p class="objective-heading">LEVEL 1 OBJECTIVES</p>
+        <div class="objective-row" id="ring-objective-row">
+          <span class="objective-check" id="ring-objective-check" aria-hidden="true">○</span>
+          <span class="objective-copy">
+            <span class="objective-name">Align all altitude rings</span>
+            <span class="objective-detail" id="ring-objective-detail">0 of 6 aligned</span>
+          </span>
+          <span class="objective-status" id="ring-objective-status">In progress</span>
+        </div>
+        <div class="objective-row" id="bearing-objective-row">
+          <span class="objective-check" id="bearing-objective-check" aria-hidden="true">○</span>
+          <span class="objective-copy">
+            <span class="objective-name">Triangulate the Cove Guide</span>
+            <span class="objective-detail" id="bearing-objective-detail">Waiting for a forward fix</span>
+          </span>
+          <span class="objective-status" id="bearing-objective-status">In progress</span>
+        </div>
+      </section>
+      <div class="battery-hud" role="group" aria-label="Independent battery levels">
+        <div class="battery-meter">
+          <div class="battery-label">
+            <span>Travel</span>
+            <span id="travel-battery-value">100%</span>
+          </div>
+          <progress id="travel-battery" max="100" value="100" aria-label="Travel battery"></progress>
+        </div>
+        <div class="battery-meter">
+          <div class="battery-label">
+            <span>Tuning</span>
+            <span id="tuning-battery-value">100%</span>
+          </div>
+          <progress id="tuning-battery" max="100" value="100" aria-label="Astrolabe tuning battery"></progress>
+        </div>
+      </div>
+      <div class="navigation-legend" role="group" aria-label="Navigation legend">
+        <span><span class="legend-swatch blocked"></span>Amber rim: blocked</span>
+        <span><span class="legend-swatch accessible"></span>Mint rim: accessible</span>
+      </div>
+      <div class="game-controls" aria-label="Player controls">
+        <div class="movement-pad" role="group" aria-label="Move the player">
+          <button type="button" class="movement-control move-up" data-move="w" aria-label="Move up">↑</button>
+          <button type="button" class="movement-control move-left" data-move="a" aria-label="Move left">←</button>
+          <button type="button" class="movement-control move-down" data-move="s" aria-label="Move down">↓</button>
+          <button type="button" class="movement-control move-right" data-move="d" aria-label="Move right">→</button>
+        </div>
+        <button type="button" id="interact-button" class="interact-button">
+          Interact <span aria-hidden="true">E</span>
+        </button>
+        <button type="button" id="dash-button" class="interact-button" aria-label="Dash, costs 12 Travel battery">
+          Dash <span aria-hidden="true">Shift</span>
+        </button>
+        <button type="button" id="next-level-button" class="interact-button" hidden>
+          Continue to Level 2
+        </button>
+        <button type="button" id="restart-button" class="interact-button" hidden>Restart</button>
+      </div>
+      <p class="game-status" id="game-status" aria-live="polite">Initializing game…</p>
+    </div>
+    <section id="level2-preview" class="level2-preview" aria-labelledby="level2-title" hidden>
+      <p class="level-label">LEVEL 2 UNLOCKED</p>
+      <h2 id="level2-title">Level 2</h2>
+      <p>Level 1 is complete. Level 2 gameplay will be introduced in the next level phase.</p>
+      <button type="button" id="replay-level-one-button" class="interact-button">Replay Level 1</button>
     </section>
-    <canvas
-      id="game-canvas"
-      tabindex="0"
-      aria-label="Level 1: a sheltered cove with two astrolabe nodes and a marked Cove Guide target star. Visit both nodes, align their altitude rings, and triangulate the star within three minutes before dawn. Moon-tide eddies are dormant for this tutorial. The moon tide recedes during the countdown, shrinking small tidepools and exposing more shoreline for navigation. Deep pools with amber rims block movement; shallow pools with mint rims are accessible. The Travel battery drains during movement and dashes; the Tuning battery drains when rotating rings. Both recharge while idle. Focus the scene, then use W A S D to move, or use the on-screen pad. Press Shift or the Dash button to dash, consuming 12 Travel battery. Move near an astrolabe rig and press E or Interact to attune. Use keys 1 to 3 and the left and right arrows to rotate its rings; use up and down arrows to select a rig."
-    >
-      Your browser does not support the HTML canvas element.
-    </canvas>
-    <div class="battery-hud" role="group" aria-label="Independent battery levels">
-      <div class="battery-meter">
-        <div class="battery-label">
-          <span>Travel</span>
-          <span id="travel-battery-value">100%</span>
-        </div>
-        <progress id="travel-battery" max="100" value="100" aria-label="Travel battery"></progress>
-      </div>
-      <div class="battery-meter">
-        <div class="battery-label">
-          <span>Tuning</span>
-          <span id="tuning-battery-value">100%</span>
-        </div>
-        <progress id="tuning-battery" max="100" value="100" aria-label="Astrolabe tuning battery"></progress>
-      </div>
-    </div>
-    <div class="navigation-legend" role="group" aria-label="Navigation legend">
-      <span><span class="legend-swatch blocked"></span>Amber rim: blocked</span>
-      <span><span class="legend-swatch accessible"></span>Mint rim: accessible</span>
-    </div>
-    <div class="game-controls" aria-label="Player controls">
-      <div class="movement-pad" role="group" aria-label="Move the player">
-        <button type="button" class="movement-control move-up" data-move="w" aria-label="Move up">↑</button>
-        <button type="button" class="movement-control move-left" data-move="a" aria-label="Move left">←</button>
-        <button type="button" class="movement-control move-down" data-move="s" aria-label="Move down">↓</button>
-        <button type="button" class="movement-control move-right" data-move="d" aria-label="Move right">→</button>
-      </div>
-      <button type="button" id="interact-button" class="interact-button">
-        Interact <span aria-hidden="true">E</span>
-      </button>
-      <button type="button" id="dash-button" class="interact-button" aria-label="Dash, costs 12 Travel battery">
-        Dash <span aria-hidden="true">Shift</span>
-      </button>
-      <button type="button" id="restart-button" class="interact-button" hidden>Restart</button>
-    </div>
-    <p class="game-status" id="game-status" aria-live="polite">Initializing game…</p>
   </main>
 </body>
 </html>
