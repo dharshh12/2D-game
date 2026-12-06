@@ -48,6 +48,7 @@
     carefulPace: false,
     lastObstacleNotice: Number.NEGATIVE_INFINITY,
     nearbyStationIndex: -1,
+    activeEddyIndex: -1,
     dawnRemaining: gameConfig.dawnDurationSeconds,
     objectiveComplete: false,
     timeExpired: false,
@@ -152,9 +153,9 @@
     eddyActivity: levelConfig.moonTideEddiesEnabled ? 1 : 0
   };
   let moonTideEddies = [
-    { x: 330, y: 432, phase: 0.3, radius: 21, driftX: 18, driftY: 6 },
-    { x: 467, y: 472, phase: 2.2, radius: 27, driftX: 15, driftY: 8 },
-    { x: 548, y: 416, phase: 4.4, radius: 19, driftX: 22, driftY: 5 }
+    { label: "WESTERN EDDY", x: 330, y: 432, phase: 0.3, radius: 21, driftX: 18, driftY: 6 },
+    { label: "EASTERN EDDY", x: 467, y: 472, phase: 2.2, radius: 27, driftX: 15, driftY: 8 },
+    { label: "NORTH EDDY", x: 548, y: 416, phase: 4.4, radius: 19, driftX: 22, driftY: 5 }
   ];
 
   let interactiveObjects = [
@@ -272,10 +273,10 @@
       { x: 475, y: 526, radiusX: 32, radiusY: 14, shape: 2, phase: 6.4, clearsAt: 1.08 }
     ],
     moonTideEddies: [
-      { x: 250, y: 438, phase: 0.2, radius: 19, driftX: 18, driftY: 6 },
-      { x: 400, y: 438, phase: 1.5, radius: 25, driftX: 15, driftY: 8 },
-      { x: 550, y: 438, phase: 3.2, radius: 20, driftX: 20, driftY: 7 },
-      { x: 400, y: 520, phase: 4.7, radius: 16, driftX: 12, driftY: 5 }
+      { label: "WESTERN EDDY", x: 250, y: 438, phase: 0.2, radius: 19, driftX: 18, driftY: 6 },
+      { label: "CENTRAL EDDY", x: 400, y: 438, phase: 1.5, radius: 25, driftX: 15, driftY: 8 },
+      { label: "EASTERN EDDY", x: 550, y: 438, phase: 3.2, radius: 20, driftX: 20, driftY: 7 },
+      { label: "SOUTHERN EDDY", x: 400, y: 520, phase: 4.7, radius: 16, driftX: 12, driftY: 5 }
     ],
     interactiveObjects: [
       { x: 195, y: 448, phase: 0.2 },
@@ -331,6 +332,7 @@
   const dashButton = document.getElementById("dash-button");
   const paceButton = document.getElementById("pace-button");
   const energyFeedback = document.getElementById("energy-feedback");
+  const eddyFeedback = document.getElementById("eddy-feedback");
   const levelLabel = document.getElementById("level-label");
   const levelObjective = document.getElementById("level-objective");
   const levelIntro = document.getElementById("level-intro");
@@ -455,6 +457,80 @@
     });
   }
 
+  function getMoonTideEddyPosition(eddy) {
+    const phase = moonTideState.eddyPhase + eddy.phase;
+    return {
+      x: eddy.x + Math.sin(phase * 0.72) * eddy.driftX,
+      y: eddy.y
+        - moonTideState.recession * moonTideConfig.eddyRecedeDistance
+        + Math.cos(phase * 0.58) * eddy.driftY,
+      radius: eddy.radius * (0.9 + Math.sin(phase * 1.4) * 0.1),
+      phase
+    };
+  }
+
+  function getMoonTideCurrentAt(x, y) {
+    const current = { x: 0, y: 0, strength: 0, eddyIndex: -1 };
+    if (!levelConfig.moonTideEddiesEnabled || moonTideState.eddyActivity <= 0) {
+      return current;
+    }
+
+    let strongestEddy = 0;
+    moonTideEddies.forEach((eddy, index) => {
+      const position = getMoonTideEddyPosition(eddy);
+      const dx = x - position.x;
+      const dy = y - position.y;
+      const distance = Math.hypot(dx, dy);
+      const influenceRadius = position.radius * 2.2;
+      if (distance >= influenceRadius) {
+        return;
+      }
+
+      const falloff = 1 - distance / influenceRadius;
+      const strength = 60 * moonTideState.eddyActivity * falloff * falloff;
+      const safeDistance = Math.max(1, distance);
+      const swirlDirection = Math.sin(position.phase * 0.35) >= 0 ? 1 : -1;
+      const tangentX = (-dy / safeDistance) * swirlDirection;
+      const tangentY = (dx / safeDistance) * swirlDirection;
+      const inwardX = -dx / safeDistance;
+      const inwardY = -dy / safeDistance;
+
+      current.x += (tangentX * 0.78 + inwardX * 0.22) * strength;
+      current.y += (tangentY * 0.78 + inwardY * 0.22) * strength;
+      if (strength > strongestEddy) {
+        strongestEddy = strength;
+        current.eddyIndex = index;
+      }
+    });
+
+    current.strength = Math.hypot(current.x, current.y);
+    if (current.strength > 70) {
+      const scale = 70 / current.strength;
+      current.x *= scale;
+      current.y *= scale;
+      current.strength = 70;
+    }
+    return current;
+  }
+
+  function updateEddyFeedback(current) {
+    const eddyIndex = current.strength > 8 ? current.eddyIndex : -1;
+    if (eddyIndex === gameState.activeEddyIndex) {
+      return;
+    }
+
+    gameState.activeEddyIndex = eddyIndex;
+    if (eddyIndex >= 0) {
+      eddyFeedback.textContent = `${moonTideEddies[eddyIndex].label} nearby · its shifting current tugs as you steer. Careful Pace steadies your course; dash to break through.`;
+      eddyFeedback.classList.add("is-active");
+    } else {
+      eddyFeedback.textContent = levelConfig.moonTideEddiesEnabled
+        ? "Clear water · currents only tug while you steer through an eddy."
+        : "Moon-tide currents are dormant in Level 1.";
+      eddyFeedback.classList.remove("is-active");
+    }
+  }
+
   function playerKeysClear() {
     gameState.playerKeys.clear();
     gameState.dashRemaining = 0;
@@ -577,12 +653,26 @@
       ? Math.min(deltaTime, gameState.dashRemaining)
       : deltaTime;
     const dashSpeed = profile.dashDistance / batteryConfig.dashDuration;
+    const eddyCurrent = getMoonTideCurrentAt(
+      playerIndicator.x,
+      playerIndicator.y - playerCollision.centerOffsetY
+    );
+    updateEddyFeedback(eddyCurrent);
+    const currentControlScale = gameState.carefulPace ? 0.55 : 1;
+    const currentMovementScale = dashing ? 0.2 : 1;
+    const applyCurrent = inputLength > 0 || dashing;
+    const currentX = applyCurrent
+      ? eddyCurrent.x * currentControlScale * currentMovementScale
+      : 0;
+    const currentY = applyCurrent
+      ? eddyCurrent.y * currentControlScale * currentMovementScale
+      : 0;
     const requestedX = dashing
-      ? gameState.dashDirectionX * dashSpeed * movementTime
-      : playerIndicator.velocityX * deltaTime;
+      ? gameState.dashDirectionX * dashSpeed * movementTime + currentX * movementTime
+      : playerIndicator.velocityX * deltaTime + currentX * deltaTime;
     const requestedY = dashing
-      ? gameState.dashDirectionY * dashSpeed * movementTime
-      : playerIndicator.velocityY * deltaTime;
+      ? gameState.dashDirectionY * dashSpeed * movementTime + currentY * movementTime
+      : playerIndicator.velocityY * deltaTime + currentY * deltaTime;
     const requestedDistance = Math.hypot(requestedX, requestedY);
     const drainPerPixel = dashing
       ? profile.dashTravelDrainPerPixel
@@ -877,7 +967,7 @@
       ? "LEVEL 2 · EDDY REACH"
       : "LEVEL 1 · SHELTERED COVE";
     levelObjective.textContent = isLevelTwo
-      ? "Navigate four astrolabe stations around shifting tidepools, align all twelve altitude rings, and triangulate the Tidal Lantern. Eddies are active and several deep pools remain blocked. Press Q or use Careful Pace to trade movement speed for lower Travel drain."
+      ? "Navigate four astrolabe stations around shifting tidepools, align all twelve altitude rings, and triangulate the Tidal Lantern. Eddies bend your steering while you move nearby; their currents shift over time. Careful Pace reduces the pull, while a dash resists it. Several deep pools remain blocked. Press Q or use Careful Pace to trade movement speed for lower Travel drain."
       : "Visit both astrolabe nodes, align their altitude rings, and triangulate the Cove Guide before dawn. Move with WASD or the pad; use E to attune, 1–3 to select a ring, and the arrow keys to align. Moon-tide eddies are dormant in this tutorial.";
     objectiveHeading.textContent = `LEVEL ${level} OBJECTIVES`;
     levelIntro.setAttribute("aria-label", `Level ${level} objective`);
@@ -886,7 +976,7 @@
     canvas.setAttribute(
       "aria-label",
       isLevelTwo
-        ? "Level 2: an expanded moonlit tidepool cove with four astrolabe stations, twelve altitude rings, active moon-tide eddies, and blocked deep pools. Navigate the shoreline, align all rings, and triangulate the Tidal Lantern before dawn. Travel powers movement and dashes; Tuning powers ring rotation. Press Q or use Careful Pace to move slower and spend less Travel. Move with W A S D or the on-screen pad, dash with Shift, and interact near stations with E. Use keys 1 to 3 and the left and right arrows to rotate rings; use up and down arrows to select a station."
+        ? "Level 2: an expanded moonlit tidepool cove with four astrolabe stations, twelve altitude rings, active moon-tide eddies, and blocked deep pools. Navigate the shoreline, align all rings, and triangulate the Tidal Lantern before dawn. Eddies bend steering while moving nearby; Careful Pace reduces their pull and dashes resist it. Travel powers movement and dashes; Tuning powers ring rotation. Press Q or use Careful Pace to move slower and spend less Travel. Move with W A S D or the on-screen pad, dash with Shift, and interact near stations with E. Use keys 1 to 3 and the left and right arrows to rotate rings; use up and down arrows to select a station."
         : "Level 1: a sheltered cove with two astrolabe nodes and a marked Cove Guide target star. Visit both nodes, align their altitude rings, and triangulate the star within three minutes before dawn. Moon-tide eddies are dormant for this tutorial. The moon tide recedes during the countdown, shrinking small tidepools and exposing more shoreline for navigation. Deep pools with amber rims block movement; shallow pools with mint rims are accessible. The Travel battery drains during movement and dashes; the Tuning battery drains when rotating rings. Both recharge while idle. Focus the scene, then use W A S D to move, or use the on-screen pad. Press Shift or the Dash button to dash, consuming 12 Travel battery. Move near an astrolabe rig and press E or Interact to attune. Use keys 1 to 3 and the left and right arrows to rotate its rings; use up and down arrows to select a rig."
     );
     nextLevelButton.hidden = true;
@@ -940,6 +1030,11 @@
     moonTideState.recession = 0;
     moonTideState.eddyPhase = 0;
     moonTideState.eddyActivity = levelConfig.moonTideEddiesEnabled ? 1 : 0;
+    gameState.activeEddyIndex = -1;
+    eddyFeedback.textContent = levelConfig.moonTideEddiesEnabled
+      ? "Eddies shift with the tide and tug while you steer nearby."
+      : "Moon-tide currents are dormant in Level 1.";
+    eddyFeedback.classList.remove("is-active");
     gameState.lastObstacleNotice = Number.NEGATIVE_INFINITY;
     poolObstacles.forEach((obstacle) => {
       obstacle.active = true;
@@ -1152,12 +1247,7 @@
     }
 
     moonTideEddies.forEach((eddy) => {
-      const phase = moonTideState.eddyPhase + eddy.phase;
-      const x = eddy.x + Math.sin(phase * 0.72) * eddy.driftX;
-      const y = eddy.y
-        - moonTideState.recession * moonTideConfig.eddyRecedeDistance
-        + Math.cos(phase * 0.58) * eddy.driftY;
-      const radius = eddy.radius * (0.9 + Math.sin(phase * 1.4) * 0.1);
+      const { x, y, radius, phase } = getMoonTideEddyPosition(eddy);
       const alpha = moonTideState.eddyActivity
         * (0.62 + (Math.sin(phase * 1.8) + 1) * 0.12);
 

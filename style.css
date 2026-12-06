@@ -195,6 +195,18 @@ h1 {
   color: #ffc49f;
 }
 
+.eddy-feedback {
+  min-height: 1.3em;
+  margin: 3px 2px 0;
+  color: #a8d7d2;
+  font-size: 0.72rem;
+  text-align: left;
+}
+
+.eddy-feedback.is-active {
+  color: #f0d7a8;
+}
+
 .navigation-legend {
   display: flex;
   flex-wrap: wrap;
