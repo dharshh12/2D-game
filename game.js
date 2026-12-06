@@ -39,6 +39,7 @@
     dashCooldownUntil: 0,
     dashDirectionX: 0,
     dashDirectionY: 0,
+    lastObstacleNotice: Number.NEGATIVE_INFINITY,
     nearbyStationIndex: -1,
     dawnRemaining: gameConfig.dawnDurationSeconds,
     objectiveComplete: false,
@@ -164,8 +165,13 @@
     stepSize: 4
   };
   const stationInteractionRange = 58;
-  // The main pool is shallow and traversable; smaller pools block the player's path.
-  const poolObstacles = tidepools.filter((pool) => !pool.base);
+  const poolObstacles = tidepools
+    .filter((pool) => !pool.base)
+    .map((pool, index) => ({
+      pool,
+      active: true,
+      clearsAt: 0.62 + index * 0.1
+    }));
 
   const stars = [
     ...Array.from({ length: 64 }, (_, index) => ({
@@ -267,6 +273,9 @@
     );
     moonTideState.eddyActivity = 1 - moonTideState.recession * 0.45;
     moonTideState.eddyPhase += deltaTime * (0.7 + moonTideState.recession * 0.35);
+    poolObstacles.forEach((obstacle) => {
+      obstacle.active = moonTideState.recession < obstacle.clearsAt;
+    });
   }
 
   function playerKeysClear() {
@@ -480,6 +489,32 @@
       : 1 - moonTideState.recession * moonTideConfig.maxPoolRetreat;
   }
 
+  function getPoolObstacle(pool) {
+    return poolObstacles.find((obstacle) => obstacle.pool === pool) || null;
+  }
+
+  function findTidepoolObstacleAt(x, y) {
+    const centerY = y - playerCollision.centerOffsetY;
+    return poolObstacles.find((obstacle) => {
+      if (!obstacle.active) {
+        return false;
+      }
+
+      const pool = obstacle.pool;
+      const rotation = pool.rotation || 0;
+      const cosine = Math.cos(rotation);
+      const sine = Math.sin(rotation);
+      const dx = x - pool.x;
+      const dy = centerY - pool.y;
+      const localX = dx * cosine + dy * sine;
+      const localY = -dx * sine + dy * cosine;
+      const poolScale = getTidepoolScale(pool);
+      const radiusX = pool.radiusX * poolScale + playerCollision.radius;
+      const radiusY = pool.radiusY * poolScale + playerCollision.radius;
+      return (localX / radiusX) ** 2 + (localY / radiusY) ** 2 < 1;
+    }) || null;
+  }
+
   function playerCollidesAt(x, y) {
     const centerY = y - playerCollision.centerOffsetY;
     const overlapsCircle = (objectX, objectY, objectRadius) => (
@@ -495,19 +530,7 @@
       return true;
     }
 
-    return poolObstacles.some((pool) => {
-      const rotation = pool.rotation || 0;
-      const cosine = Math.cos(rotation);
-      const sine = Math.sin(rotation);
-      const dx = x - pool.x;
-      const dy = centerY - pool.y;
-      const localX = dx * cosine + dy * sine;
-      const localY = -dx * sine + dy * cosine;
-      const poolScale = getTidepoolScale(pool);
-      const radiusX = pool.radiusX * poolScale + playerCollision.radius;
-      const radiusY = pool.radiusY * poolScale + playerCollision.radius;
-      return (localX / radiusX) ** 2 + (localY / radiusY) ** 2 < 1;
-    });
+    return Boolean(findTidepoolObstacleAt(x, y));
   }
 
   function movePlayerAxis(axis, distance) {
@@ -524,7 +547,13 @@
         || nextX > playerCollision.maxX
         || nextY < playerCollision.minY
         || nextY > playerCollision.maxY;
+      const blockingPool = findTidepoolObstacleAt(nextX, nextY);
       if (outsideBounds || playerCollidesAt(nextX, nextY)) {
+        if (blockingPool
+          && gameState.elapsedTime - gameState.lastObstacleNotice >= 1.2) {
+          gameState.lastObstacleNotice = gameState.elapsedTime;
+          status.textContent = "Blocked by a deep tidepool · follow the amber rim to find a clear route.";
+        }
         if (axis === "x") {
           playerIndicator.velocityX = 0;
         } else {
@@ -576,6 +605,10 @@
     moonTideState.recession = 0;
     moonTideState.eddyPhase = 0;
     moonTideState.eddyActivity = 1;
+    gameState.lastObstacleNotice = Number.NEGATIVE_INFINITY;
+    poolObstacles.forEach((obstacle) => {
+      obstacle.active = true;
+    });
     gameState.hoveredTidepool = -1;
     gameState.interactionRipples = [];
     gameState.draggingRig = null;
@@ -829,6 +862,8 @@
     const poolScale = getTidepoolScale(pool);
     const radiusX = pool.radiusX * poolScale;
     const radiusY = pool.radiusY * poolScale;
+    const obstacle = getPoolObstacle(pool);
+    const blocked = obstacle && obstacle.active;
     context.save();
     context.translate(pool.x, pool.y);
     context.rotate(pool.rotation || 0);
@@ -843,9 +878,14 @@
     context.fill();
     context.strokeStyle = pool.base
       ? "rgba(180, 218, 199, 0.55)"
-      : "rgba(188, 220, 202, 0.72)";
+      : blocked
+        ? "rgba(244, 179, 132, 0.96)"
+        : "rgba(184, 236, 222, 0.9)";
+    context.shadowColor = blocked ? "#f4b384" : "#b8ecde";
+    context.shadowBlur = blocked ? 7 : 3;
     context.lineWidth = pool.base ? 1.4 / radiusY : 1.6 / radiusY;
     context.stroke();
+    context.shadowBlur = 0;
     context.restore();
   }
 
@@ -922,7 +962,10 @@
 
       if (gameState.hoveredTidepool === poolIndex) {
         traceTidepoolShape(pool.shape);
-        context.strokeStyle = "rgba(224, 246, 220, 0.72)";
+        const obstacle = getPoolObstacle(pool);
+        context.strokeStyle = obstacle && obstacle.active
+          ? "rgba(244, 179, 132, 0.96)"
+          : "rgba(184, 236, 222, 0.96)";
         context.lineWidth = 0.022;
         context.stroke();
       }
