@@ -107,6 +107,18 @@
     velocityY: 0,
     facingAngle: -Math.PI / 2
   };
+  const playerCollision = {
+    radius: 12,
+    centerOffsetY: 13,
+    minX: 12,
+    maxX: gameConfig.width - 12,
+    minY: 345,
+    maxY: gameConfig.height - 30,
+    stepSize: 4
+  };
+  const stationInteractionRange = 58;
+  // The main pool is shallow and traversable; smaller pools block the player's path.
+  const poolObstacles = tidepools.filter((pool) => !pool.base);
 
   const stars = [
     ...Array.from({ length: 64 }, (_, index) => ({
@@ -180,14 +192,8 @@
       inputY * speed,
       acceleration * deltaTime
     );
-    playerIndicator.x = Math.max(
-      24,
-      Math.min(gameConfig.width - 24, playerIndicator.x + playerIndicator.velocityX * deltaTime)
-    );
-    playerIndicator.y = Math.max(
-      320,
-      Math.min(gameConfig.height - 30, playerIndicator.y + playerIndicator.velocityY * deltaTime)
-    );
+    movePlayerAxis("x", playerIndicator.velocityX * deltaTime);
+    movePlayerAxis("y", playerIndicator.velocityY * deltaTime);
 
     if (inputLength) {
       const desiredAngle = Math.atan2(inputY, inputX);
@@ -198,8 +204,11 @@
     }
 
     const nearbyStation = astrolabeRigs.reduce((closest, rig, index) => {
-      const distance = Math.hypot(playerIndicator.x - rig.x, playerIndicator.y - rig.y);
-      return distance <= 58 && (!closest || distance < closest.distance)
+      const distance = Math.hypot(
+        playerIndicator.x - rig.x,
+        playerIndicator.y - playerCollision.centerOffsetY - rig.y
+      );
+      return distance <= stationInteractionRange && (!closest || distance < closest.distance)
         ? { index, distance }
         : closest;
     }, null);
@@ -209,6 +218,63 @@
       status.textContent = nearbyStation
         ? `Near ${astrolabeRigs[nearbyStationIndex].label} · press E or Interact to attune.`
         : "Explore with WASD or the pad; move close to a rig and interact.";
+    }
+  }
+
+  function playerCollidesAt(x, y) {
+    const centerY = y - playerCollision.centerOffsetY;
+    const overlapsCircle = (objectX, objectY, objectRadius) => (
+      Math.hypot(x - objectX, centerY - objectY)
+      < playerCollision.radius + objectRadius
+    );
+
+    if (astrolabeRigs.some((rig) => overlapsCircle(rig.x, rig.y, rig.radius))) {
+      return true;
+    }
+
+    if (interactiveObjects.some((object) => overlapsCircle(object.x, object.y, 10))) {
+      return true;
+    }
+
+    return poolObstacles.some((pool) => {
+      const rotation = pool.rotation || 0;
+      const cosine = Math.cos(rotation);
+      const sine = Math.sin(rotation);
+      const dx = x - pool.x;
+      const dy = centerY - pool.y;
+      const localX = dx * cosine + dy * sine;
+      const localY = -dx * sine + dy * cosine;
+      const radiusX = pool.radiusX + playerCollision.radius;
+      const radiusY = pool.radiusY + playerCollision.radius;
+      return (localX / radiusX) ** 2 + (localY / radiusY) ** 2 < 1;
+    });
+  }
+
+  function movePlayerAxis(axis, distance) {
+    if (!distance) {
+      return;
+    }
+
+    const steps = Math.ceil(Math.abs(distance) / playerCollision.stepSize);
+    const step = distance / steps;
+    for (let index = 0; index < steps; index += 1) {
+      const nextX = axis === "x" ? playerIndicator.x + step : playerIndicator.x;
+      const nextY = axis === "y" ? playerIndicator.y + step : playerIndicator.y;
+      const outsideBounds = nextX < playerCollision.minX
+        || nextX > playerCollision.maxX
+        || nextY < playerCollision.minY
+        || nextY > playerCollision.maxY;
+      if (outsideBounds || playerCollidesAt(nextX, nextY)) {
+        if (axis === "x") {
+          playerIndicator.velocityX = 0;
+        } else {
+          playerIndicator.velocityY = 0;
+        }
+        break;
+      }
+
+      playerIndicator.x = nextX;
+      playerIndicator.y = nextY;
     }
   }
 
@@ -1077,8 +1143,17 @@
     if (gameState.draggingRig) {
       const drag = gameState.draggingRig;
       if (drag.mode === "move") {
-        drag.rig.x = Math.max(48, Math.min(gameConfig.width - 48, position.x + drag.offsetX));
-        drag.rig.y = Math.max(315, Math.min(gameConfig.height - 48, position.y + drag.offsetY));
+        const nextX = Math.max(48, Math.min(gameConfig.width - 48, position.x + drag.offsetX));
+        const nextY = Math.max(315, Math.min(gameConfig.height - 48, position.y + drag.offsetY));
+        const overlapsPlayer = Math.hypot(
+          nextX - playerIndicator.x,
+          nextY - (playerIndicator.y - playerCollision.centerOffsetY)
+        ) < drag.rig.radius + playerCollision.radius;
+        drag.blocked = overlapsPlayer;
+        if (!overlapsPlayer) {
+          drag.rig.x = nextX;
+          drag.rig.y = nextY;
+        }
         updateBearingSystem();
         status.textContent = `Moving ${drag.rig.label}.`;
       } else {
@@ -1175,6 +1250,8 @@
     canvas.style.cursor = "default";
     if (drag.mode === "ring") {
       updateRingFeedback(rig, ring, drag.ringIndex);
+    } else if (drag.blocked) {
+      status.textContent = "The astrolabe must remain clear of the player.";
     } else {
       status.textContent = bearingSystem.locked
         ? `Cove Guide acquired · ${String(Math.round(bearingSystem.bearingDegrees) % 360).padStart(3, "0")}° bearing.`
