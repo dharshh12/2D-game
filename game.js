@@ -127,6 +127,21 @@
     { x: 586, y: 453, radiusX: 32, radiusY: 14, shape: 1, phase: 0.4 }
   ];
 
+  const moonTideConfig = {
+    maxPoolRetreat: 0.42,
+    eddyRecedeDistance: 54
+  };
+  const moonTideState = {
+    recession: 0,
+    eddyPhase: 0,
+    eddyActivity: 1
+  };
+  const moonTideEddies = [
+    { x: 330, y: 432, phase: 0.3, radius: 21, driftX: 18, driftY: 6 },
+    { x: 467, y: 472, phase: 2.2, radius: 27, driftX: 15, driftY: 8 },
+    { x: 548, y: 416, phase: 4.4, radius: 19, driftX: 22, driftY: 5 }
+  ];
+
   const interactiveObjects = [
     { x: 214, y: 461, phase: 0.2 },
     { x: 586, y: 453, phase: 1.7 }
@@ -209,6 +224,7 @@
     );
     updateBearingSystem();
     updateDawnCountdown(deltaTime);
+    updateMoonTide(deltaTime);
     if (!isGameFinished()) {
       updatePlayer(deltaTime);
       updateBatteryRecharge(deltaTime);
@@ -242,6 +258,15 @@
       restartButton.hidden = false;
       status.textContent = "Dawn has arrived before the Cove Guide was found.";
     }
+  }
+
+  function updateMoonTide(deltaTime) {
+    moonTideState.recession = Math.max(
+      0,
+      Math.min(1, 1 - gameState.dawnRemaining / gameConfig.dawnDurationSeconds)
+    );
+    moonTideState.eddyActivity = 1 - moonTideState.recession * 0.45;
+    moonTideState.eddyPhase += deltaTime * (0.7 + moonTideState.recession * 0.35);
   }
 
   function playerKeysClear() {
@@ -449,6 +474,12 @@
     return true;
   }
 
+  function getTidepoolScale(pool) {
+    return pool.base
+      ? 1
+      : 1 - moonTideState.recession * moonTideConfig.maxPoolRetreat;
+  }
+
   function playerCollidesAt(x, y) {
     const centerY = y - playerCollision.centerOffsetY;
     const overlapsCircle = (objectX, objectY, objectRadius) => (
@@ -472,8 +503,9 @@
       const dy = centerY - pool.y;
       const localX = dx * cosine + dy * sine;
       const localY = -dx * sine + dy * cosine;
-      const radiusX = pool.radiusX + playerCollision.radius;
-      const radiusY = pool.radiusY + playerCollision.radius;
+      const poolScale = getTidepoolScale(pool);
+      const radiusX = pool.radiusX * poolScale + playerCollision.radius;
+      const radiusY = pool.radiusY * poolScale + playerCollision.radius;
       return (localX / radiusX) ** 2 + (localY / radiusY) ** 2 < 1;
     });
   }
@@ -541,6 +573,9 @@
     gameState.dashCooldownUntil = 0;
     gameState.dashDirectionX = 0;
     gameState.dashDirectionY = 0;
+    moonTideState.recession = 0;
+    moonTideState.eddyPhase = 0;
+    moonTideState.eddyActivity = 1;
     gameState.hoveredTidepool = -1;
     gameState.interactionRipples = [];
     gameState.draggingRig = null;
@@ -706,6 +741,66 @@
     }
   }
 
+  function drawMoonTideEddies() {
+    moonTideEddies.forEach((eddy) => {
+      const phase = moonTideState.eddyPhase + eddy.phase;
+      const x = eddy.x + Math.sin(phase * 0.72) * eddy.driftX;
+      const y = eddy.y
+        - moonTideState.recession * moonTideConfig.eddyRecedeDistance
+        + Math.cos(phase * 0.58) * eddy.driftY;
+      const radius = eddy.radius * (0.9 + Math.sin(phase * 1.4) * 0.1);
+      const alpha = moonTideState.eddyActivity
+        * (0.62 + (Math.sin(phase * 1.8) + 1) * 0.12);
+
+      context.save();
+      context.translate(x, y);
+      context.rotate(phase * 0.28);
+      context.globalAlpha = alpha;
+      context.lineWidth = 2;
+      context.lineCap = "round";
+      context.shadowColor = "#b8ecde";
+      context.shadowBlur = 7;
+      for (let ring = 0; ring < 3; ring += 1) {
+        const ringScale = 0.55 + ring * 0.27;
+        const start = -0.5 + phase * 0.12 + ring * 0.24;
+        context.beginPath();
+        context.ellipse(
+          0,
+          0,
+          radius * ringScale,
+          radius * (0.28 + ring * 0.1),
+          ring * 0.12,
+          start,
+          start + Math.PI * 1.65
+        );
+        context.strokeStyle = ring === 2 ? "#e7c995" : "#b8ecde";
+        context.stroke();
+      }
+      context.beginPath();
+      for (let step = 0; step <= 28; step += 1) {
+        const progress = step / 28;
+        const spiralRadius = radius * (0.06 + progress * 0.62);
+        const angle = phase + step * 0.3;
+        const spiralX = Math.cos(angle) * spiralRadius;
+        const spiralY = Math.sin(angle) * spiralRadius * 0.68;
+        if (step === 0) {
+          context.moveTo(spiralX, spiralY);
+        } else {
+          context.lineTo(spiralX, spiralY);
+        }
+      }
+      context.strokeStyle = "#f4e7ce";
+      context.lineWidth = 1.6;
+      context.stroke();
+      context.shadowBlur = 0;
+      context.beginPath();
+      context.arc(0, 0, 1.6, 0, Math.PI * 2);
+      context.fillStyle = "#f4e7ce";
+      context.fill();
+      context.restore();
+    });
+  }
+
   function traceTidepoolShape(shape) {
     context.beginPath();
     if (shape === 1) {
@@ -731,10 +826,13 @@
   }
 
   function drawTidepoolBase(pool) {
+    const poolScale = getTidepoolScale(pool);
+    const radiusX = pool.radiusX * poolScale;
+    const radiusY = pool.radiusY * poolScale;
     context.save();
     context.translate(pool.x, pool.y);
     context.rotate(pool.rotation || 0);
-    context.scale(pool.radiusX, pool.radiusY);
+    context.scale(radiusX, radiusY);
     traceTidepoolShape(pool.shape);
 
     const fill = context.createRadialGradient(-0.2, -0.38, 0.03, 0.05, 0.05, 1.45);
@@ -746,7 +844,7 @@
     context.strokeStyle = pool.base
       ? "rgba(180, 218, 199, 0.55)"
       : "rgba(188, 220, 202, 0.72)";
-    context.lineWidth = pool.base ? 1.4 / pool.radiusY : 1.6 / pool.radiusY;
+    context.lineWidth = pool.base ? 1.4 / radiusY : 1.6 / radiusY;
     context.stroke();
     context.restore();
   }
@@ -761,8 +859,11 @@
       const dx = x - pool.x;
       const dy = y - pool.y;
       const rotation = pool.rotation || 0;
-      const localX = (dx * Math.cos(rotation) + dy * Math.sin(rotation)) / pool.radiusX;
-      const localY = (-dx * Math.sin(rotation) + dy * Math.cos(rotation)) / pool.radiusY;
+      const poolScale = getTidepoolScale(pool);
+      const localX = (dx * Math.cos(rotation) + dy * Math.sin(rotation))
+        / (pool.radiusX * poolScale);
+      const localY = (-dx * Math.sin(rotation) + dy * Math.cos(rotation))
+        / (pool.radiusY * poolScale);
       if (localX * localX + localY * localY <= 1) {
         return { index, localX, localY };
       }
@@ -776,10 +877,11 @@
         drawTidepoolBase(pool);
       }
 
+      const poolScale = getTidepoolScale(pool);
       context.save();
       context.translate(pool.x, pool.y);
       context.rotate(pool.rotation || 0);
-      context.scale(pool.radiusX, pool.radiusY);
+      context.scale(pool.radiusX * poolScale, pool.radiusY * poolScale);
       traceTidepoolShape(pool.shape);
       context.clip();
 
@@ -1447,6 +1549,24 @@
     );
   }
 
+  function drawMoonTideIndicator() {
+    const recessionPercent = Math.round(moonTideState.recession * 100);
+    context.fillStyle = "rgba(20, 31, 49, 0.82)";
+    context.fillRect(12, 10, 142, 44);
+    context.textAlign = "center";
+    context.textBaseline = "alphabetic";
+    context.font = "600 8px system-ui, sans-serif";
+    context.fillStyle = "#c5dcd2";
+    context.fillText("MOON TIDE · RECEDING", 83, 23);
+    context.font = "600 11px system-ui, sans-serif";
+    context.fillStyle = "#f4e7ce";
+    context.fillText(`${recessionPercent}% SHORE EXPOSED`, 83, 40);
+    context.fillStyle = "rgba(217, 226, 218, 0.2)";
+    context.fillRect(22, 46, 122, 3);
+    context.fillStyle = "#b8ecde";
+    context.fillRect(22, 46, 122 * moonTideState.recession, 3);
+  }
+
   function drawGameOutcomeOverlay() {
     if (!isGameFinished()) {
       return;
@@ -1489,11 +1609,13 @@
     drawAstralUnits();
     context.drawImage(foregroundCanvas, 0, 0);
     drawTidepoolSurfaces();
+    drawMoonTideEddies();
     drawBearingSystem();
     drawAstrolabeRigs();
     drawInteractiveObjects();
     drawPlayerIndicators();
     drawDawnCountdown();
+    drawMoonTideIndicator();
     drawGameOutcomeOverlay();
   }
 
