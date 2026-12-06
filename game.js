@@ -73,6 +73,10 @@
     intersection: null,
     bearingDegrees: null,
     targetError: null,
+    alignmentProgress: 0,
+    positionProgress: 0,
+    progress: 0,
+    targetAcquired: false,
     locked: false
   };
 
@@ -567,11 +571,34 @@
     bearingSystem.targetError = bearingSystem.intersection
       ? bearingSystem.intersection.targetError
       : null;
-    bearingSystem.locked = Boolean(
+    const rings = [];
+    astrolabeRigs.forEach((rig) => rings.push(...rig.rings));
+    bearingSystem.alignmentProgress = rings.reduce(
+      (total, ring) => total + Math.max(0, Math.min(1, (ring.alignment - 0.5) * 2)),
+      0
+    ) / rings.length;
+
+    const baselineCenterX = (astrolabeRigs[0].x + astrolabeRigs[1].x) / 2;
+    const baselineCenterY = (astrolabeRigs[0].y + astrolabeRigs[1].y) / 2;
+    const targetDistance = Math.max(1, Math.hypot(
+      bearingSystem.targetStar.x - baselineCenterX,
+      bearingSystem.targetStar.y - baselineCenterY
+    ));
+    bearingSystem.positionProgress = bearingSystem.intersection
+      ? Math.max(0, Math.min(1, 1 - bearingSystem.targetError / targetDistance))
+      : 0;
+
+    bearingSystem.targetAcquired = Boolean(
       bearingSystem.intersection
       && astrolabeRigs.every((rig) => rig.rings.every((ring) => ring.alignment >= 0.985))
       && bearingSystem.targetError <= 12
     );
+    bearingSystem.locked = bearingSystem.targetAcquired;
+    bearingSystem.progress = bearingSystem.targetAcquired
+      ? 100
+      : Math.round(
+        (bearingSystem.alignmentProgress * 0.7 + bearingSystem.positionProgress * 0.3) * 100
+      );
   }
 
   function drawBearingSystem() {
@@ -653,15 +680,26 @@
     }
 
     const bearingText = bearingSystem.bearingDegrees === null
-      ? "NODE BEARING  —  ·  NO FIX"
-      : `NODE BEARING  ${String(Math.round(bearingSystem.bearingDegrees) % 360).padStart(3, "0")}°  ·  ${bearingSystem.locked ? "LOCKED" : "SEARCHING"}`;
-    context.fillStyle = "rgba(20, 31, 49, 0.78)";
-    context.fillRect(302, 14, 196, 24);
-    context.font = "600 11px system-ui, sans-serif";
+      ? "NO FORWARD FIX"
+      : `BEARING ${String(Math.round(bearingSystem.bearingDegrees) % 360).padStart(3, "0")}° · OFFSET ${Math.round(bearingSystem.targetError)} PX`;
+    context.fillStyle = "rgba(20, 31, 49, 0.82)";
+    context.fillRect(278, 10, 244, 44);
+    context.font = "600 10px system-ui, sans-serif";
     context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.fillStyle = bearingSystem.locked ? "#d9ffe5" : "#e4d7bf";
-    context.fillText(bearingText, gameConfig.width / 2, 26);
+    context.textBaseline = "alphabetic";
+    context.fillStyle = bearingSystem.targetAcquired ? "#d9ffe5" : "#e4d7bf";
+    context.fillText(
+      bearingSystem.targetAcquired ? "COVE GUIDE ACQUIRED" : `TRIANGULATION ${bearingSystem.progress}%`,
+      gameConfig.width / 2,
+      25
+    );
+    context.font = "500 9px system-ui, sans-serif";
+    context.fillStyle = bearingSystem.targetAcquired ? "#c8f1d8" : "#c5c6c6";
+    context.fillText(bearingText, gameConfig.width / 2, 38);
+    context.fillStyle = "rgba(217, 226, 218, 0.2)";
+    context.fillRect(310, 45, 180, 3);
+    context.fillStyle = bearingSystem.targetAcquired ? "#baf3ce" : "#e7c995";
+    context.fillRect(310, 45, 180 * bearingSystem.progress / 100, 3);
   }
 
   function drawAstrolabeRigs() {
@@ -817,13 +855,15 @@
   }
 
   function updateRingFeedback(rig, ring, ringIndex) {
-    if (bearingSystem.locked) {
-      status.textContent = `Two-node star bearing locked at ${String(Math.round(bearingSystem.bearingDegrees) % 360).padStart(3, "0")}°.`;
-    } else if (ring.alignment >= 0.985) {
-      status.textContent = `${rig.label} altitude ring ${ringIndex + 1} aligned.`;
-    } else {
-      status.textContent = `${rig.label} · Ring ${ringIndex + 1}: ${Math.round(ring.alignment * 100)}% aligned.`;
-    }
+    const bearing = bearingSystem.bearingDegrees === null
+      ? "no forward fix"
+      : `${String(Math.round(bearingSystem.bearingDegrees) % 360).padStart(3, "0")}° bearing`;
+    const ringFeedback = ring.alignment >= 0.985
+      ? `${rig.label} ring ${ringIndex + 1} aligned`
+      : `${rig.label} ring ${ringIndex + 1}: ${Math.round(ring.alignment * 100)}% aligned`;
+    status.textContent = bearingSystem.targetAcquired
+      ? `Cove Guide acquired · ${bearing}.`
+      : `${ringFeedback} · triangulation ${bearingSystem.progress}% · ${bearing}.`;
   }
 
   function rotateAltitudeRing(rigIndex, ringIndex, amount) {
@@ -1044,8 +1084,8 @@
       updateRingFeedback(rig, ring, drag.ringIndex);
     } else {
       status.textContent = bearingSystem.locked
-        ? `Two-node star bearing locked at ${String(Math.round(bearingSystem.bearingDegrees) % 360).padStart(3, "0")}°.`
-        : "Rig moved. Align its altitude rings with the guide star.";
+        ? `Cove Guide acquired · ${String(Math.round(bearingSystem.bearingDegrees) % 360).padStart(3, "0")}° bearing.`
+        : `Rig moved · triangulation ${bearingSystem.progress}%. Align its altitude rings with the guide star.`;
     }
     if (canvas.hasPointerCapture(event.pointerId)) {
       canvas.releasePointerCapture(event.pointerId);
