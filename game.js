@@ -25,7 +25,8 @@
     dashBatteryCost: 12,
     dashDistance: 150,
     dashDuration: 0.18,
-    dashCooldown: 0.65
+    dashCooldown: 0.65,
+    moveSpeed: 180
   };
 
   const gameState = {
@@ -44,6 +45,7 @@
     dashCooldownUntil: 0,
     dashDirectionX: 0,
     dashDirectionY: 0,
+    carefulPace: false,
     lastObstacleNotice: Number.NEGATIVE_INFINITY,
     nearbyStationIndex: -1,
     dawnRemaining: gameConfig.dawnDurationSeconds,
@@ -326,6 +328,9 @@
   const restartButton = document.getElementById("restart-button");
   const nextLevelButton = document.getElementById("next-level-button");
   const levelOneButton = document.getElementById("level-one-button");
+  const dashButton = document.getElementById("dash-button");
+  const paceButton = document.getElementById("pace-button");
+  const energyFeedback = document.getElementById("energy-feedback");
   const levelLabel = document.getElementById("level-label");
   const levelObjective = document.getElementById("level-objective");
   const levelIntro = document.getElementById("level-intro");
@@ -455,6 +460,28 @@
     gameState.dashRemaining = 0;
   }
 
+  function getBatteryProfile() {
+    const levelTwo = gameState.currentLevel === 2;
+    const carefulPaceMultiplier = levelTwo && gameState.carefulPace ? 0.65 : 1;
+    return {
+      travelDrainPerPixel: batteryConfig.travelDrainPerPixel
+        * (levelTwo ? 1.4 : 1)
+        * carefulPaceMultiplier,
+      dashTravelDrainPerPixel: batteryConfig.travelDrainPerPixel * (levelTwo ? 1.4 : 1),
+      astrolabeDrainPerRadian: batteryConfig.astrolabeDrainPerRadian * (levelTwo ? 1.2 : 1),
+      travelRechargePerSecond: batteryConfig.travelRechargePerSecond * (levelTwo ? 0.75 : 1),
+      astrolabeRechargePerSecond: batteryConfig.astrolabeRechargePerSecond * (levelTwo ? 0.9 : 1),
+      dashBatteryCost: levelTwo ? 18 : batteryConfig.dashBatteryCost,
+      dashDistance: levelTwo ? 165 : batteryConfig.dashDistance
+    };
+  }
+
+  function getMinimumDashCharge(profile) {
+    return gameState.currentLevel === 2
+      ? profile.dashBatteryCost + profile.dashDistance * profile.dashTravelDrainPerPixel
+      : profile.dashBatteryCost;
+  }
+
   function startPlayerDash() {
     if (isGameFinished()) {
       return;
@@ -465,8 +492,14 @@
       return;
     }
 
-    if (gameState.batteries.travel <= batteryConfig.dashBatteryCost) {
-      status.textContent = "Travel battery too low to dash · rest to recharge.";
+    const profile = getBatteryProfile();
+    const minimumCharge = getMinimumDashCharge(profile);
+    if (gameState.currentLevel === 2
+      ? gameState.batteries.travel < minimumCharge
+      : gameState.batteries.travel <= profile.dashBatteryCost) {
+      status.textContent = gameState.currentLevel === 2
+        ? `A full dash needs ${Math.ceil(minimumCharge)}% Travel battery · pause to recharge.`
+        : "Travel battery too low to dash · rest to recharge.";
       return;
     }
 
@@ -483,7 +516,7 @@
       : Math.sin(playerIndicator.facingAngle);
     gameState.dashRemaining = batteryConfig.dashDuration;
     gameState.dashCooldownUntil = gameState.elapsedTime + batteryConfig.dashCooldown;
-    gameState.batteries.travel -= batteryConfig.dashBatteryCost;
+    gameState.batteries.travel -= profile.dashBatteryCost;
     gameState.batteryLastUsed.travel = gameState.elapsedTime;
     playerIndicator.velocityX = 0;
     playerIndicator.velocityY = 0;
@@ -498,6 +531,7 @@
   }
 
   function updatePlayer(deltaTime) {
+    const profile = getBatteryProfile();
     if (gameState.batteries.travel <= 0) {
       gameState.dashRemaining = 0;
     }
@@ -511,7 +545,16 @@
     const inputLength = Math.hypot(horizontal, vertical);
     const inputX = inputLength ? horizontal / inputLength : 0;
     const inputY = inputLength ? vertical / inputLength : 0;
-    const speed = 180;
+    const travelRatio = gameState.batteries.travel / batteryConfig.capacity;
+    const speedScale = gameState.currentLevel === 2
+      ? travelRatio < 0.2
+        ? 0.55
+        : travelRatio < 0.5
+          ? 0.8
+          : 1
+      : 1;
+    const paceSpeedScale = gameState.currentLevel === 2 && gameState.carefulPace ? 0.65 : 1;
+    const speed = batteryConfig.moveSpeed * speedScale * paceSpeedScale;
     const acceleration = inputLength ? 900 : 1100;
 
     if (gameState.batteries.travel > 0) {
@@ -533,7 +576,7 @@
     const movementTime = dashing
       ? Math.min(deltaTime, gameState.dashRemaining)
       : deltaTime;
-    const dashSpeed = batteryConfig.dashDistance / batteryConfig.dashDuration;
+    const dashSpeed = profile.dashDistance / batteryConfig.dashDuration;
     const requestedX = dashing
       ? gameState.dashDirectionX * dashSpeed * movementTime
       : playerIndicator.velocityX * deltaTime;
@@ -541,8 +584,11 @@
       ? gameState.dashDirectionY * dashSpeed * movementTime
       : playerIndicator.velocityY * deltaTime;
     const requestedDistance = Math.hypot(requestedX, requestedY);
+    const drainPerPixel = dashing
+      ? profile.dashTravelDrainPerPixel
+      : profile.travelDrainPerPixel;
     const maxAffordableDistance = gameState.batteries.travel
-      / batteryConfig.travelDrainPerPixel;
+      / drainPerPixel;
     const movementScale = requestedDistance > maxAffordableDistance && requestedDistance > 0
       ? maxAffordableDistance / requestedDistance
       : 1;
@@ -559,7 +605,7 @@
       const previousBattery = gameState.batteries.travel;
       gameState.batteries.travel = Math.max(
         0,
-        previousBattery - distanceMoved * batteryConfig.travelDrainPerPixel
+        previousBattery - distanceMoved * drainPerPixel
       );
       gameState.batteryLastUsed.travel = gameState.elapsedTime;
       if (previousBattery > 0 && gameState.batteries.travel === 0) {
@@ -602,28 +648,32 @@
   }
 
   function updateBatteryRecharge(deltaTime) {
+    const profile = getBatteryProfile();
     const moving = ["w", "a", "s", "d"].some((key) => gameState.playerKeys.has(key));
     if (!moving
       && gameState.elapsedTime - gameState.batteryLastUsed.travel >= batteryConfig.rechargeDelay) {
       gameState.batteries.travel = Math.min(
         batteryConfig.capacity,
-        gameState.batteries.travel + deltaTime * batteryConfig.travelRechargePerSecond
+        gameState.batteries.travel + deltaTime * profile.travelRechargePerSecond
       );
     }
     if (gameState.elapsedTime - gameState.batteryLastUsed.astrolabe
       >= batteryConfig.rechargeDelay) {
+      const previousTuningBattery = gameState.batteries.astrolabe;
       gameState.batteries.astrolabe = Math.min(
         batteryConfig.capacity,
         gameState.batteries.astrolabe
-          + deltaTime * batteryConfig.astrolabeRechargePerSecond
+          + deltaTime * profile.astrolabeRechargePerSecond
       );
-      if (gameState.batteries.astrolabe > 0) {
+      if (gameState.batteries.astrolabe > previousTuningBattery) {
         gameState.batteryWarnings.astrolabe = false;
       }
     }
   }
 
   function updateBatteryHud() {
+    const profile = getBatteryProfile();
+    const minimumDashCharge = getMinimumDashCharge(profile);
     batteryHud.forEach((gauge) => {
       const level = Math.round(gameState.batteries[gauge.key]);
       if (gauge.meter.value !== level) {
@@ -633,8 +683,56 @@
       if (gauge.value.textContent !== label) {
         gauge.value.textContent = label;
       }
-      gauge.meter.classList.toggle("low", level <= 20);
+      const lowThreshold = gauge.key === "travel" && gameState.currentLevel === 2
+        ? minimumDashCharge
+        : batteryConfig.capacity * 0.2;
+      gauge.meter.classList.toggle("low", gameState.batteries[gauge.key] <= lowThreshold);
     });
+
+    const travel = gameState.batteries.travel;
+    const tuning = gameState.batteries.astrolabe;
+    const dashHasCharge = gameState.currentLevel === 2
+      ? travel >= minimumDashCharge
+      : travel > profile.dashBatteryCost;
+    dashButton.disabled = isGameFinished()
+      || gameState.elapsedTime < gameState.dashCooldownUntil
+      || !dashHasCharge;
+    paceButton.disabled = isGameFinished() || gameState.currentLevel !== 2;
+    dashButton.setAttribute(
+      "aria-label",
+      gameState.currentLevel === 2
+        ? `Dash costs ${profile.dashBatteryCost} Travel battery plus energy for distance`
+        : `Dash, costs ${profile.dashBatteryCost} Travel battery`
+    );
+
+    const warnings = [];
+    if (gameState.currentLevel === 2 && travel <= 0) {
+      warnings.push("Travel depleted: movement is paused until you rest.");
+    } else if (gameState.currentLevel === 2 && travel / batteryConfig.capacity < 0.2) {
+      warnings.push("Travel critical: movement is slower and dash is unavailable below 23%.");
+    } else if (gameState.currentLevel === 2 && !dashHasCharge) {
+      warnings.push(`Dash unavailable: it needs ${Math.ceil(minimumDashCharge)}% Travel.`);
+    } else if (gameState.currentLevel === 2 && travel / batteryConfig.capacity < 0.5) {
+      warnings.push("Travel under 50%: movement slows; pause to rebuild your reserve.");
+    } else if (!dashHasCharge) {
+      warnings.push(`Dash unavailable: it needs ${Math.ceil(minimumDashCharge)}% Travel.`);
+    }
+    if (tuning <= batteryConfig.capacity * 0.2) {
+      warnings.push("Tuning low: pause ring adjustments to recharge.");
+    }
+
+    const energyGuide = gameState.currentLevel === 2
+      ? `${gameState.carefulPace
+        ? "Careful pace is slower and saves Travel."
+        : "Quick pace is faster; careful pace saves Travel."} Movement slows further below 50% Travel. A dash costs ${profile.dashBatteryCost}% plus distance. Tuning powers ring turns; both recharge more slowly while idle.`
+      : "Travel powers movement and dashes; Tuning powers ring alignment. Release controls to recharge.";
+    const feedback = warnings.length
+      ? `${warnings.join(" ")} ${energyGuide}`
+      : energyGuide;
+    if (energyFeedback.textContent.trim() !== feedback) {
+      energyFeedback.textContent = feedback;
+    }
+    energyFeedback.classList.toggle("is-warning", warnings.length > 0);
   }
 
   function consumeAstrolabeBattery(amount) {
@@ -644,7 +742,7 @@
     if (gameState.batteries.astrolabe < amount) {
       gameState.batteryLastUsed.astrolabe = gameState.elapsedTime;
       if (!gameState.batteryWarnings.astrolabe) {
-        status.textContent = "Astrolabe battery depleted · pause tuning to recharge.";
+        status.textContent = "Tuning battery depleted · pause ring adjustments to recharge.";
         gameState.batteryWarnings.astrolabe = true;
       }
       return false;
@@ -779,7 +877,7 @@
       ? "LEVEL 2 · EDDY REACH"
       : "LEVEL 1 · SHELTERED COVE";
     levelObjective.textContent = isLevelTwo
-      ? "Navigate four astrolabe stations around shifting tidepools, align all twelve altitude rings, and triangulate the Tidal Lantern. Eddies are active and several deep pools remain blocked, so plan a route between nodes."
+      ? "Navigate four astrolabe stations around shifting tidepools, align all twelve altitude rings, and triangulate the Tidal Lantern. Eddies are active and several deep pools remain blocked. Press Q or use Careful Pace to trade movement speed for lower Travel drain."
       : "Visit both astrolabe nodes, align their altitude rings, and triangulate the Cove Guide before dawn. Move with WASD or the pad; use E to attune, 1–3 to select a ring, and the arrow keys to align. Moon-tide eddies are dormant in this tutorial.";
     objectiveHeading.textContent = `LEVEL ${level} OBJECTIVES`;
     levelIntro.setAttribute("aria-label", `Level ${level} objective`);
@@ -788,11 +886,33 @@
     canvas.setAttribute(
       "aria-label",
       isLevelTwo
-        ? "Level 2: an expanded moonlit tidepool cove with four astrolabe stations, twelve altitude rings, active moon-tide eddies, and blocked deep pools. Navigate the shoreline, align all rings, and triangulate the Tidal Lantern before dawn. The Travel battery drains during movement and dashes; the Tuning battery drains when rotating rings. Move with W A S D or the on-screen pad, dash with Shift, and interact near stations with E. Use keys 1 to 3 and the left and right arrows to rotate rings; use up and down arrows to select a station."
+        ? "Level 2: an expanded moonlit tidepool cove with four astrolabe stations, twelve altitude rings, active moon-tide eddies, and blocked deep pools. Navigate the shoreline, align all rings, and triangulate the Tidal Lantern before dawn. Travel powers movement and dashes; Tuning powers ring rotation. Press Q or use Careful Pace to move slower and spend less Travel. Move with W A S D or the on-screen pad, dash with Shift, and interact near stations with E. Use keys 1 to 3 and the left and right arrows to rotate rings; use up and down arrows to select a station."
         : "Level 1: a sheltered cove with two astrolabe nodes and a marked Cove Guide target star. Visit both nodes, align their altitude rings, and triangulate the star within three minutes before dawn. Moon-tide eddies are dormant for this tutorial. The moon tide recedes during the countdown, shrinking small tidepools and exposing more shoreline for navigation. Deep pools with amber rims block movement; shallow pools with mint rims are accessible. The Travel battery drains during movement and dashes; the Tuning battery drains when rotating rings. Both recharge while idle. Focus the scene, then use W A S D to move, or use the on-screen pad. Press Shift or the Dash button to dash, consuming 12 Travel battery. Move near an astrolabe rig and press E or Interact to attune. Use keys 1 to 3 and the left and right arrows to rotate its rings; use up and down arrows to select a rig."
     );
     nextLevelButton.hidden = true;
     levelOneButton.hidden = !isLevelTwo;
+    paceButton.hidden = !isLevelTwo;
+    updatePaceButton();
+  }
+
+  function updatePaceButton() {
+    paceButton.textContent = `Careful pace: ${gameState.carefulPace ? "On" : "Off"}`;
+    paceButton.setAttribute("aria-pressed", String(gameState.carefulPace));
+    paceButton.classList.toggle("is-active", gameState.carefulPace);
+  }
+
+  function toggleCarefulPace() {
+    if (gameState.currentLevel !== 2 || isGameFinished()) {
+      return;
+    }
+
+    gameState.carefulPace = !gameState.carefulPace;
+    updatePaceButton();
+    updateBatteryHud();
+    status.textContent = gameState.carefulPace
+      ? "Careful pace active · slower movement saves Travel battery."
+      : "Quick pace active · faster movement uses more Travel battery.";
+    canvas.focus();
   }
 
   function resetGameRun() {
@@ -816,6 +936,7 @@
     gameState.dashCooldownUntil = 0;
     gameState.dashDirectionX = 0;
     gameState.dashDirectionY = 0;
+    gameState.carefulPace = false;
     moonTideState.recession = 0;
     moonTideState.eddyPhase = 0;
     moonTideState.eddyActivity = levelConfig.moonTideEddiesEnabled ? 1 : 0;
@@ -842,6 +963,7 @@
     gameState.batteryLastUsed.astrolabe = 0;
     gameState.batteryWarnings.astrolabe = false;
     playerKeysClear();
+    updatePaceButton();
     restartButton.hidden = true;
     restartButton.textContent = gameState.currentLevel === 2
       ? "Restart Level 2"
@@ -1768,7 +1890,8 @@
   function rotateAltitudeRing(rigIndex, ringIndex, amount) {
     const rig = astrolabeRigs[rigIndex];
     const ring = rig.rings[ringIndex];
-    if (!consumeAstrolabeBattery(Math.abs(amount) * batteryConfig.astrolabeDrainPerRadian)) {
+    const tuningDrain = Math.abs(amount) * getBatteryProfile().astrolabeDrainPerRadian;
+    if (!consumeAstrolabeBattery(tuningDrain)) {
       return;
     }
     ring.rotation = normalizeAngle(ring.rotation + amount);
@@ -2036,9 +2159,9 @@
           drag.startRotation + normalizeAngle(pointerAngle - drag.startPointerAngle)
         );
         const rotationDelta = normalizeAngle(nextRotation - ring.rotation);
-        if (!consumeAstrolabeBattery(
-          Math.abs(rotationDelta) * batteryConfig.astrolabeDrainPerRadian
-        )) {
+        const tuningDrain = Math.abs(rotationDelta)
+          * getBatteryProfile().astrolabeDrainPerRadian;
+        if (!consumeAstrolabeBattery(tuningDrain)) {
           return;
         }
         ring.rotation = nextRotation;
@@ -2175,6 +2298,14 @@
       return;
     }
 
+    if (key === "q" && gameState.currentLevel === 2) {
+      event.preventDefault();
+      if (!event.repeat) {
+        toggleCarefulPace();
+      }
+      return;
+    }
+
     if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       event.preventDefault();
       const direction = event.key === "ArrowDown" ? 1 : -1;
@@ -2238,6 +2369,7 @@
     interactWithNearbyStation
   );
   document.getElementById("dash-button").addEventListener("click", startPlayerDash);
+  paceButton.addEventListener("click", toggleCarefulPace);
   nextLevelButton.addEventListener("click", transitionToLevel2);
   levelOneButton.addEventListener("click", transitionToLevel1);
   restartButton.addEventListener("click", restartGame);

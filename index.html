@@ -48,16 +48,19 @@
             <span>Travel</span>
             <span id="travel-battery-value">100%</span>
           </div>
-          <progress id="travel-battery" max="100" value="100" aria-label="Travel battery"></progress>
+          <progress id="travel-battery" max="100" value="100" aria-label="Travel battery" aria-describedby="energy-feedback"></progress>
         </div>
         <div class="battery-meter">
           <div class="battery-label">
             <span>Tuning</span>
             <span id="tuning-battery-value">100%</span>
           </div>
-          <progress id="tuning-battery" max="100" value="100" aria-label="Astrolabe tuning battery"></progress>
+          <progress id="tuning-battery" max="100" value="100" aria-label="Astrolabe tuning battery" aria-describedby="energy-feedback"></progress>
         </div>
       </div>
+      <p id="energy-feedback" class="energy-feedback" aria-live="polite" aria-atomic="true">
+        Travel powers movement and dashes; Tuning powers ring alignment. Release controls to recharge.
+      </p>
       <div class="navigation-legend" role="group" aria-label="Navigation legend">
         <span><span class="legend-swatch blocked"></span>Amber rim: blocked</span>
         <span><span class="legend-swatch accessible"></span>Mint rim: accessible</span>
@@ -72,7 +75,10 @@
         <button type="button" id="interact-button" class="interact-button">
           Interact <span aria-hidden="true">E</span>
         </button>
-        <button type="button" id="dash-button" class="interact-button" aria-label="Dash, costs 12 Travel battery">
+        <button type="button" id="pace-button" class="interact-button" aria-pressed="false" aria-describedby="energy-feedback" hidden>
+          Careful pace: Off
+        </button>
+        <button type="button" id="dash-button" class="interact-button" aria-label="Dash, costs 12 Travel battery" aria-describedby="energy-feedback">
           Dash <span aria-hidden="true">Shift</span>
         </button>
         <button type="button" id="next-level-button" class="interact-button" hidden>

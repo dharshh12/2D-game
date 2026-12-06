@@ -183,6 +183,18 @@ h1 {
   accent-color: #ff9d87;
 }
 
+.energy-feedback {
+  min-height: 1.3em;
+  margin: 6px 2px 0;
+  color: #bbc1c8;
+  font-size: 0.72rem;
+  text-align: left;
+}
+
+.energy-feedback.is-warning {
+  color: #ffc49f;
+}
+
 .navigation-legend {
   display: flex;
   flex-wrap: wrap;
@@ -241,6 +253,11 @@ h1 {
   user-select: none;
 }
 
+.interact-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .movement-control {
   width: 44px;
   height: 40px;
@@ -279,6 +296,12 @@ h1 {
 
 #dash-button:active {
   background: #344f4b;
+}
+
+#pace-button.is-active {
+  border-color: #b8ecde;
+  color: #d5ffe2;
+  background: #253e3c;
 }
 
 #restart-button[hidden] {
