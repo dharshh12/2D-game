@@ -19,7 +19,9 @@
     interactionRipples: [],
     draggingRig: null,
     selectedRigIndex: 0,
-    selectedRingIndex: 0
+    selectedRingIndex: 0,
+    playerKeys: new Set(),
+    nearbyStationIndex: -1
   };
 
   const astrolabeRigs = [
@@ -98,7 +100,13 @@
     { x: 586, y: 453, phase: 1.7 }
   ];
 
-  const playerIndicator = { x: 402, y: 544 };
+  const playerIndicator = {
+    x: 402,
+    y: 544,
+    velocityX: 0,
+    velocityY: 0,
+    facingAngle: -Math.PI / 2
+  };
 
   const stars = [
     ...Array.from({ length: 64 }, (_, index) => ({
@@ -143,6 +151,76 @@
       (ripple) => gameState.elapsedTime - ripple.startedAt < 1.2
     );
     updateBearingSystem();
+    updatePlayer(deltaTime);
+  }
+
+  function approach(value, target, amount) {
+    if (value < target) {
+      return Math.min(value + amount, target);
+    }
+    return Math.max(value - amount, target);
+  }
+
+  function updatePlayer(deltaTime) {
+    const horizontal = Number(gameState.playerKeys.has("d")) - Number(gameState.playerKeys.has("a"));
+    const vertical = Number(gameState.playerKeys.has("s")) - Number(gameState.playerKeys.has("w"));
+    const inputLength = Math.hypot(horizontal, vertical);
+    const inputX = inputLength ? horizontal / inputLength : 0;
+    const inputY = inputLength ? vertical / inputLength : 0;
+    const speed = 180;
+    const acceleration = inputLength ? 900 : 1100;
+
+    playerIndicator.velocityX = approach(
+      playerIndicator.velocityX,
+      inputX * speed,
+      acceleration * deltaTime
+    );
+    playerIndicator.velocityY = approach(
+      playerIndicator.velocityY,
+      inputY * speed,
+      acceleration * deltaTime
+    );
+    playerIndicator.x = Math.max(
+      24,
+      Math.min(gameConfig.width - 24, playerIndicator.x + playerIndicator.velocityX * deltaTime)
+    );
+    playerIndicator.y = Math.max(
+      320,
+      Math.min(gameConfig.height - 30, playerIndicator.y + playerIndicator.velocityY * deltaTime)
+    );
+
+    if (inputLength) {
+      const desiredAngle = Math.atan2(inputY, inputX);
+      const turn = normalizeAngle(desiredAngle - playerIndicator.facingAngle);
+      playerIndicator.facingAngle = normalizeAngle(
+        playerIndicator.facingAngle + turn * Math.min(1, deltaTime * 10)
+      );
+    }
+
+    const nearbyStation = astrolabeRigs.reduce((closest, rig, index) => {
+      const distance = Math.hypot(playerIndicator.x - rig.x, playerIndicator.y - rig.y);
+      return distance <= 58 && (!closest || distance < closest.distance)
+        ? { index, distance }
+        : closest;
+    }, null);
+    const nearbyStationIndex = nearbyStation ? nearbyStation.index : -1;
+    if (nearbyStationIndex !== gameState.nearbyStationIndex) {
+      gameState.nearbyStationIndex = nearbyStationIndex;
+      status.textContent = nearbyStation
+        ? `Near ${astrolabeRigs[nearbyStationIndex].label} · press E or Interact to attune.`
+        : "Explore with WASD or the pad; move close to a rig and interact.";
+    }
+  }
+
+  function interactWithNearbyStation() {
+    if (gameState.nearbyStationIndex < 0) {
+      status.textContent = "Move close to an astrolabe rig to interact.";
+      return;
+    }
+
+    gameState.selectedRigIndex = gameState.nearbyStationIndex;
+    gameState.selectedRingIndex = 0;
+    status.textContent = `Attuned to ${astrolabeRigs[gameState.selectedRigIndex].label} · select a ring and align it with the guide star.`;
   }
 
   function drawSky() {
@@ -935,13 +1013,17 @@
     context.arc(playerIndicator.x, playerIndicator.y - 13, 12, 0, Math.PI * 2);
     context.stroke();
 
+    context.save();
+    context.translate(playerIndicator.x, playerIndicator.y - 13);
+    context.rotate(playerIndicator.facingAngle + Math.PI / 2);
     context.fillStyle = "#f2dfc6";
     context.beginPath();
-    context.moveTo(playerIndicator.x, playerIndicator.y);
-    context.lineTo(playerIndicator.x - 5, playerIndicator.y - 8);
-    context.lineTo(playerIndicator.x + 5, playerIndicator.y - 8);
+    context.moveTo(0, -8);
+    context.lineTo(-5, 3);
+    context.lineTo(5, 3);
     context.closePath();
     context.fill();
+    context.restore();
     context.globalAlpha = 1;
 
     context.fillStyle = "#f2dfc6";
@@ -949,6 +1031,16 @@
     context.textAlign = "center";
     context.textBaseline = "bottom";
     context.fillText("YOU", playerIndicator.x, playerIndicator.y - 30);
+
+    if (gameState.nearbyStationIndex >= 0) {
+      const station = astrolabeRigs[gameState.nearbyStationIndex];
+      context.fillStyle = "rgba(20, 31, 49, 0.82)";
+      context.fillRect(station.x - 44, station.y - 55, 88, 16);
+      context.fillStyle = "#f4e7ce";
+      context.font = "600 9px system-ui, sans-serif";
+      context.textBaseline = "middle";
+      context.fillText("E · INTERACT", station.x, station.y - 47);
+    }
   }
 
   function drawEnvironment() {
@@ -1027,6 +1119,7 @@
 
   canvas.addEventListener("pointerdown", (event) => {
     const position = getCanvasPosition(event);
+    canvas.focus();
     const astrolabe = findAstrolabeAt(position.x, position.y);
     if (astrolabe) {
       const rigIndex = astrolabeRigs.indexOf(astrolabe.rig);
@@ -1096,6 +1189,21 @@
   canvas.addEventListener("pointercancel", finishRigDrag);
 
   canvas.addEventListener("keydown", (event) => {
+    const key = event.key.toLowerCase();
+    if (["w", "a", "s", "d"].includes(key)) {
+      event.preventDefault();
+      gameState.playerKeys.add(key);
+      return;
+    }
+
+    if (key === "e") {
+      event.preventDefault();
+      if (!event.repeat) {
+        interactWithNearbyStation();
+      }
+      return;
+    }
+
     if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       event.preventDefault();
       const direction = event.key === "ArrowDown" ? 1 : -1;
@@ -1122,6 +1230,37 @@
     }
   });
 
+  canvas.addEventListener("keyup", (event) => {
+    gameState.playerKeys.delete(event.key.toLowerCase());
+  });
+  canvas.addEventListener("blur", () => gameState.playerKeys.clear());
+  window.addEventListener("blur", () => gameState.playerKeys.clear());
+
+  document.querySelectorAll("[data-move]").forEach((button) => {
+    const key = button.dataset.move;
+    const releaseMovement = () => gameState.playerKeys.delete(key);
+    button.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      gameState.playerKeys.add(key);
+      button.setPointerCapture(event.pointerId);
+    });
+    button.addEventListener("pointerup", releaseMovement);
+    button.addEventListener("pointercancel", releaseMovement);
+    button.addEventListener("lostpointercapture", releaseMovement);
+    button.addEventListener("keydown", (event) => {
+      if (event.key === " " || event.key === "Enter") {
+        event.preventDefault();
+        gameState.playerKeys.add(key);
+      }
+    });
+    button.addEventListener("keyup", releaseMovement);
+    button.addEventListener("blur", releaseMovement);
+  });
+  document.getElementById("interact-button").addEventListener(
+    "click",
+    interactWithNearbyStation
+  );
+
   function gameLoop(timestamp) {
     if (!gameState.isRunning) {
       return;
@@ -1146,6 +1285,6 @@
 
   gameState.isRunning = true;
   updateBearingSystem();
-  status.textContent = "Drag rings or use 1–3 + ←/→; ↑/↓ switches rigs. Drag a hub to move it.";
+  status.textContent = "Click the scene for keyboard controls · WASD or pad to move · E near a rig to interact.";
   window.requestAnimationFrame(gameLoop);
 })();

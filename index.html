@@ -14,10 +14,21 @@
     <canvas
       id="game-canvas"
       tabindex="0"
-      aria-label="A sheltered rocky cove at twilight with a marked Cove Guide target star. Drag altitude rings or use keys 1 to 3 and the left and right arrows to rotate. Use up and down arrows to select a rig; drag a hub to move it."
+      aria-label="A sheltered rocky cove at twilight with a marked Cove Guide target star. Focus the scene, then use W A S D to move, or use the on-screen pad. Move near an astrolabe rig and press E or Interact to attune. Use keys 1 to 3 and the left and right arrows to rotate its rings; use up and down arrows to select a rig."
     >
       Your browser does not support the HTML canvas element.
     </canvas>
+    <div class="game-controls" aria-label="Player controls">
+      <div class="movement-pad" role="group" aria-label="Move the player">
+        <button type="button" class="movement-control move-up" data-move="w" aria-label="Move up">↑</button>
+        <button type="button" class="movement-control move-left" data-move="a" aria-label="Move left">←</button>
+        <button type="button" class="movement-control move-down" data-move="s" aria-label="Move down">↓</button>
+        <button type="button" class="movement-control move-right" data-move="d" aria-label="Move right">→</button>
+      </div>
+      <button type="button" id="interact-button" class="interact-button">
+        Interact <span aria-hidden="true">E</span>
+      </button>
+    </div>
     <p class="game-status" id="game-status" aria-live="polite">Initializing game…</p>
   </main>
 </body>
